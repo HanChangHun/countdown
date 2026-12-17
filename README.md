@@ -9,21 +9,24 @@
 [![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?style=for-the-badge)](https://tauri.app)
 [![License](https://img.shields.io/badge/License-MIT-purple?style=for-the-badge)](LICENSE)
 
-**A clean, minimalist countdown for any event — meetings, deadlines, launches, flights, birthdays.**
-Pick a target time and it counts down; once the target passes it flips to a "started ago" elapsed timer.
+**Count down to an event, then see how long ago it started.**
+
+[Open in a browser](https://hanchanghun.github.io/countdown/) · [Download for Windows](https://github.com/HanChangHun/countdown/releases/latest)
 
 </div>
+
+![Windows demo. Drag the bottom edge up to enter glance mode, click −5 min to move a sunset walk from 18:35 to 18:30, then watch the timer count up.](assets/countdown-desktop.gif)
 
 ---
 
 ## Two ways to use it
 
-| | Where | Best for | Highlights |
-|---|---|---|---|
-| 🌐 **Web** | [the live page](https://hanchanghun.github.io/countdown/) (or `index.html`) | a quick countdown, sharing | **shareable URLs** — the address bar auto-updates so you can copy a preconfigured countdown |
-| 🖥️ **Desktop** | the Tauri app in [`app/`](app/) | keeping one pinned on your desktop | a **resizable native window** + a **compact "glance" mode** when you shrink it |
+| Version | Best for | How it works |
+|---|---|---|
+| 🌐 **Web** | Sharing a countdown | The address updates as you edit the title and time. Copy the link to share them. |
+| 🖥️ **Windows** | Keeping a timer in view | Pin the window on top or shrink it into **glance mode**. |
 
-The two share the same look but are currently **separate front-ends** (see [Repo layout](#repo-layout)): the web version owns shareable URLs; the desktop version owns the native window and compact mode.
+The two versions share a design and have [separate front ends](#repo-layout).
 
 ---
 
@@ -33,15 +36,15 @@ Open [the live page](https://hanchanghun.github.io/countdown/), or clone and ope
 
 ### Sharing a countdown
 
-Set your target and title — the URL in your address bar updates automatically. Copy and send it.
+Set your target and title, then copy the URL from the address bar.
 
 ```
 https://hanchanghun.github.io/countdown/?at=2027-01-01T00:00&title=New+Year
 ```
 
-- `at` — target time in local ISO format (`YYYY-MM-DDTHH:MM`), interpreted in the viewer's local timezone
-- `title` — display label (URL-encoded)
-- Legacy `t=<ms since epoch>` links still work
+- `at` sets the target in the viewer's local time zone (`YYYY-MM-DDTHH:MM`).
+- `title` sets the display label (URL-encoded).
+- Legacy `t=<ms since epoch>` links still work.
 
 State also persists in `localStorage` across reloads.
 
@@ -49,18 +52,18 @@ State also persists in `localStorage` across reloads.
 
 ## 🖥️ Desktop app (Windows)
 
-A [Tauri 2](https://tauri.app) build (Rust shell + system WebView2) that gives the same countdown its own window:
+[Download the Windows installer](https://github.com/HanChangHun/countdown/releases/latest) and open **Countdown**. Click the title to name your event, choose a date and time, then click **Set**.
 
-- **Resizable** — shrink the desktop widget to 280 × 160; the layout scales and keeps the four timer boxes on one row.
-- **Compact "glance" mode** — shrink the height and the setup chrome drops away, keeping the title, target, countdown and ±5 min / Reset / 🍅 controls together. Long titles scroll within the timer area while the controls stay visible. Completed Pomodoros sit quietly at the window's bottom-right edge in their own reserved space.
-- **Remembers its size and position** — reopens where you left it; if that spot is no longer on a connected monitor it opens centered instead.
-- **Lives in the system tray** — closing or minimizing the window hides it to the tray; timers keep running and time's-up notifications still fire. Left-click the tray icon, pick **Open** from its menu, or launch the app again to bring it back. **Quit** is in the tray menu.
-- **Quiet window switching** keeps the widget out of Alt+Tab and the taskbar. Restore it from the system tray.
-- **Single instance** — launching it again just brings the open window back.
-- **Start with Windows** — a toggle in the tray menu and at the bottom of the timer sidebar (☰), off by default.
-- **Opens the credit link in your browser** (not inside the app window).
+Drag the bottom edge up to enter **glance mode**. Click **−5 min** to move the target earlier or **+5 min** to move it later. Drag the edge back down to edit the date and time.
+
+- **Window.** Click the pin to keep the timer on top. The window shrinks to 280 × 160 and remembers its size and position. If you disconnect its monitor, the window reopens in the center.
+- **Pomodoro.** Click 🍅 to start a 25-minute session. Completed sessions appear at the bottom right. Long titles scroll above the controls, keeping **Reset** and 🍅 in reach.
+- **System tray.** Closing or minimizing hides the window. Timers and notifications stay active. Click the tray icon or launch Countdown again to bring it back. The widget stays out of Alt+Tab and the taskbar. Choose **Quit** in the tray menu to exit.
+- **Start with Windows** is off by default. Enable it in the tray menu or at the bottom of the **Timers** sidebar (☰).
 
 ### Build
+
+The desktop app uses [Tauri 2](https://tauri.app) with Rust and WebView2.
 
 ```bash
 cd app
