@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod alt_tab;
+mod placement;
 
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
@@ -7,16 +8,6 @@ use tauri::{
     AppHandle, Emitter, Manager,
 };
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_window_state::{AppHandleExt as _, StateFlags};
-
-// Remember the window's size and position. VISIBLE is deliberately left out:
-// closing hides to the tray, so a Quit while hidden would otherwise restore
-// the window hidden next time and look like a failed launch. DECORATIONS is
-// excluded so the frameless custom titlebar is never overridden by a saved
-// `decorated` state. The plugin only restores a saved position that still
-// lands on a connected monitor, so a rearranged desktop falls back to the
-// config default (centered) instead of reopening off-screen.
-const WINDOW_STATE: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION);
 
 // The tray menu's "Start with Windows" item, kept in sync with the sidebar
 // checkbox whichever side toggles it.
@@ -30,13 +21,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             show_main(app);
         }))
-        .plugin(
-            tauri_plugin_window_state::Builder::new()
-                .with_state_flags(WINDOW_STATE)
-                .build(),
-        )
-        // "Start with Windows" (HKCU Run key), toggled from the tray menu or
-        // the sidebar checkbox.
+        .plugin(placement::plugin())
+        .on_window_event(placement::on_window_event)
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -49,15 +35,18 @@ pub fn run() {
         // Desktop notification when a countdown hits zero.
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
-            // The window is declared hidden in tauri.conf.json: the window-state
-            // plugin applies the saved geometry while it is created, so showing
-            // it afterwards avoids a flash at the centered default position.
+            // Validate geometry before the first show.
             if let Some(main) = app.get_webview_window("main") {
                 #[cfg(windows)]
-                if let Err(error) = main
-                    .hwnd()
-                    .map_err(|error| error.to_string())
-                    .and_then(|hwnd| alt_tab::install(hwnd.0 as isize))
+                if let Err(error) =
+                    main.hwnd()
+                        .map_err(|error| error.to_string())
+                        .and_then(|hwnd| {
+                            alt_tab::install_with_display_listener(
+                                hwnd.0 as isize,
+                                placement::display_listener(app.handle()),
+                            )
+                        })
                 {
                     // Keep the widget usable if shell integration is unavailable.
                     eprintln!("Could not configure Alt+Tab exclusion: {error}");
@@ -66,6 +55,8 @@ pub fn run() {
 
             // ---- System tray ----
             let open_item = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
+            let reset_item =
+                MenuItem::with_id(app, "reset", "Reset Window Position", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let autostart_item = CheckMenuItem::with_id(
                 app,
@@ -79,7 +70,14 @@ pub fn run() {
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(
                 app,
-                &[&open_item, &sep1, &autostart_item, &sep2, &quit_item],
+                &[
+                    &open_item,
+                    &reset_item,
+                    &sep1,
+                    &autostart_item,
+                    &sep2,
+                    &quit_item,
+                ],
             )?;
             app.manage(AutostartItem(autostart_item));
 
@@ -90,6 +88,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main(app),
+                    "reset" => placement::show(app, true),
                     "autostart" => {
                         let enabled = app.autolaunch().is_enabled().unwrap_or(false);
                         set_autostart(app, !enabled);
@@ -117,11 +116,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            // Close-to-tray: hide instead of quit. The window-state plugin
-            // writes its file only on a clean exit, which a tray app rarely
-            // gets (Windows shutdown just kills it), so persist before hiding.
             tauri::WindowEvent::CloseRequested { api, .. } => {
-                let _ = window.app_handle().save_window_state(WINDOW_STATE);
                 let _ = window.hide();
                 api.prevent_close();
             }
@@ -129,11 +124,6 @@ pub fn run() {
                 if window.label() == "main" && window.is_minimized().unwrap_or(false) =>
             {
                 let _ = window.hide();
-            }
-            // Also persist whenever the window loses focus, so the last move or
-            // resize survives without an explicit Quit.
-            tauri::WindowEvent::Focused(false) => {
-                let _ = window.app_handle().save_window_state(WINDOW_STATE);
             }
             _ => {}
         })
@@ -174,11 +164,7 @@ fn set_autostart(app: &AppHandle, enable: bool) -> bool {
 
 /// Bring the window back: tray click, the tray's "Open", or a second launch.
 fn show_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    placement::show(app, false);
 }
 
 // Tauri's NSIS updater extracts each update into %TEMP% and never removes it
