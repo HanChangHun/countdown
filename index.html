@@ -445,19 +445,6 @@
       syncUrl();
     }
 
-    function fmtIsoLocal(ms) {
-      const d = new Date(ms);
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-        + `T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-
-    function parseIsoLocal(s) {
-      const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(s);
-      if (!m) return NaN;
-      const [, y, mo, d, h, mi] = m;
-      return new Date(+y, +mo - 1, +d, +h, +mi, 0, 0).getTime();
-    }
-
     // Built by hand so `:` in the time and spaces in the title stay readable in the
     // address bar.
     function syncUrl() {
@@ -469,17 +456,10 @@
     }
 
     function load() {
-      const url = new URL(window.location.href);
-      const qAt = url.searchParams.get('at');
-      const qTarget = url.searchParams.get('t');
-      const qTitle = url.searchParams.get('title');
-      if (qAt) {
-        const t = parseIsoLocal(qAt);
-        if (Number.isFinite(t)) targetMs = t;
-      } else if (qTarget) {
-        targetMs = toTarget(Number(qTarget));
-      }
-      if (qTitle) $('title').textContent = qTitle;
+      const link = new URLSearchParams(location.search);
+      if (link.get('at')) targetMs = parseIsoLocal(link.get('at'));
+      else if (link.get('t')) targetMs = toTarget(Number(link.get('t')));
+      if (link.get('title')) $('title').textContent = link.get('title');
 
       if (targetMs == null) {
         const s = store.get(STORAGE_KEY);

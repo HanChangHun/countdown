@@ -14,7 +14,10 @@ process.env.TZ = 'America/New_York';
 const page = {};
 const numbers = [{}, {}, {}, {}];
 globalThis.document = {
-  getElementById: (id) => (page[id] ??= { dataset: {}, querySelector: () => null, querySelectorAll: () => numbers }),
+  getElementById(id) {
+    if (!(id in page)) page[id] = { dataset: {}, querySelector: () => null, querySelectorAll: () => numbers };
+    return page[id];
+  },
 };
 
 // Runs both scripts as the page does. A class stays inside its script, so it is
@@ -61,6 +64,38 @@ test('+1 day keeps the clock time when daylight saving changes, minutes stay exa
   assert.equal(addMinutes(at(2027, 10, 6, 18), 1440), at(2027, 10, 7, 18));   // 25 hours
   assert.equal(addMinutes(at(2027, 11, 31, 9), 1440), at(2028, 0, 1, 9));
   assert.equal(addMinutes(at(2027, 2, 14, 1, 30), 60), at(2027, 2, 14, 1, 30) + HOUR);
+});
+
+test('a link gives back the same second, and no target for a date that does not exist', () => {
+  for (const [target, text] of [
+    [at(2027, 0, 1), '2027-01-01T00:00'],
+    [at(2026, 11, 25, 18, 33, 42), '2026-12-25T18:33:42'],
+    [at(12026, 11, 25, 18, 5), '12026-12-25T18:05'],
+  ]) {
+    assert.equal(fmtIsoLocal(target), text);
+    assert.equal(parseIsoLocal(text), target);
+  }
+  for (const text of ['', 'soon', '2027-01-01', '2026-02-30T10:00', '2026-13-01T10:00', '2026-12-25T24:00', '2026-12-25T10:75', '999999-01-01T00:00']) {
+    assert.equal(parseIsoLocal(text), null, text);
+  }
+});
+
+test('numbers that are no point in time give no target', () => {
+  for (const ms of [1e300, NaN, Infinity, null, undefined, '5', {}]) assert.equal(toTarget(ms), null);
+});
+
+test('Set without a change keeps the seconds that the web page cannot show', () => {
+  const target = at(2026, 11, 25, 18, 35, 42);
+  page.secondInput = null;
+  writeMsToInputs(target);
+  assert.equal(pickedMs(target), target);
+  page.hourInput.value = 19;
+  assert.equal(pickedMs(target), at(2026, 11, 25, 19, 35));
+  delete page.secondInput;   // the desktop has it
+  writeMsToInputs(target);
+  assert.equal(pickedMs(null), target);
+  page.dateInput.value = '';
+  assert.equal(pickedMs(target), null);
 });
 
 test('the pickers of an unset timer move on to the new day, but keep a date picked by hand', () => {

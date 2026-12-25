@@ -21,8 +21,11 @@ function splitSeconds(total) {
 }
 
 // Targets are whole seconds. With the ticks right after each full second the count
-// then never stalls or skips, and Now plus the countdown gives the target.
-function toTarget(ms) { return Number.isFinite(ms) ? Math.floor(ms / 1000) * 1000 : null; }
+// then never stalls or skips, and Now plus the countdown gives the target. Numbers
+// that a Date cannot hold give null.
+function toTarget(ms) {
+  return Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? Math.floor(ms / 1000) * 1000 : null;
+}
 
 function secondsUntil(target, now) { return Math.ceil((target - now) / 1000); }
 
@@ -59,6 +62,18 @@ function fmtClock(ms, always = false) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}${s || always ? `:${pad(s)}` : ''}`;
 }
 
+// Local time as in a link: YYYY-MM-DDTHH:MM with :SS when needed.
+function fmtIsoLocal(ms) { return `${isoDate(ms)}T${fmtClock(ms)}`; }
+
+function parseIsoLocal(text) {
+  const parts = /^(\d{4,6}-\d\d-\d\d)T(\d\d):([0-5]\d)(?::([0-5]\d))?$/.exec(text);
+  if (!parts) return null;
+  const [, day, h, min, s = 0] = parts;
+  const [y, m, d] = day.split('-');
+  const ms = new Date(y, m - 1, d, h, min, s).getTime();
+  return isoDate(ms) === day ? ms : null;   // Date makes 2 March out of 30 February
+}
+
 // ---------- controls ----------
 function fillPickers() {
   const fill = (id, end, step) => {
@@ -90,15 +105,13 @@ function setMinuteValue(min) {
   sel.value = min;
 }
 
-// The picked time, or null when there is no date or the pickers still show the
-// current target. Set then keeps the part of it that they cannot show.
+// The picked time, or null without a date. The web page has no seconds picker:
+// there, an unchanged minute keeps the seconds of the current target.
 function pickedMs(current) {
-  if (!$('dateInput').value) return null;
-  const [y, m, d] = $('dateInput').value.split('-').map(Number);
-  const ms = new Date(y, m - 1, d, $('hourInput').value, $('minuteInput').value, $('secondInput')?.value ?? 0).getTime();
-  const step = $('secondInput') ? 1000 : 60000;
-  const unchanged = current != null && Math.floor(current / step) === Math.floor(ms / step);
-  return unchanged || !Number.isFinite(ms) ? null : ms;
+  const [h, m, s] = ['hourInput', 'minuteInput', 'secondInput'].map((id) => pad($(id)?.value ?? 0));
+  const ms = parseIsoLocal(`${$('dateInput').value}T${h}:${m}:${s}`);
+  const sameMinute = current != null && Math.floor(current / 60000) === Math.floor(ms / 60000);
+  return sameMinute && !$('secondInput') ? current : ms;
 }
 
 // Connect the buttons and the title to the state of the page. setTitle gets the
