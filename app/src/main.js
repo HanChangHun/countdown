@@ -226,12 +226,14 @@ function showUpdate(update) {
     const b = $('updateInstall');
     b.disabled = true;
     b.textContent = 'Installing…';
+    $('updateDismiss').hidden = true;   // nothing stops the installation now
     try {
       await update.downloadAndInstall();   // the installer closes and reopens the app
     } catch (e) {
       $('updateMsg').textContent = 'Update failed — try again later';
       b.disabled = false;
       b.textContent = 'Install & restart';
+      $('updateDismiss').hidden = false;
     }
   };
 }
