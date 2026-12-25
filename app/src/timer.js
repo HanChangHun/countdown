@@ -74,6 +74,16 @@ function parseIsoLocal(text) {
   return isoDate(ms) === day ? ms : null;   // Date makes 2 March out of 30 February
 }
 
+// The countdown of a shared link, or null for a visit without one. A link with only
+// the default title counts as none: the web page writes it on a first visit, and a
+// bookmark made then has to open the stored countdown.
+function parseLink(search, defaultTitle) {
+  const query = new URLSearchParams(search);
+  const [at, t, title] = ['at', 't', 'title'].map((key) => query.get(key));
+  if (!at && !t && (!title || title === defaultTitle)) return null;
+  return { target: at ? parseIsoLocal(at) : toTarget(Number(t || NaN)), title };
+}
+
 // ---------- controls ----------
 function fillPickers() {
   const fill = (id, end, step) => {

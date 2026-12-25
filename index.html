@@ -456,16 +456,13 @@
     }
 
     function load() {
-      const link = new URLSearchParams(location.search);
-      if (link.get('at')) targetMs = parseIsoLocal(link.get('at'));
-      else if (link.get('t')) targetMs = toTarget(Number(link.get('t')));
-      if (link.get('title')) $('title').textContent = link.get('title');
-
-      if (targetMs == null) {
-        const s = store.get(STORAGE_KEY);
-        targetMs = toTarget(s?.target);
-        if (s?.title) $('title').textContent = s.title;
-      }
+      const stored = store.get(STORAGE_KEY);
+      const link = parseLink(location.search, $('title').textContent);
+      // Only the visitor's own title: a bookmark made before the target was set.
+      const own = link && link.target == null && link.title === stored?.title;
+      const s = own ? stored : link ?? stored;
+      targetMs = toTarget(s?.target);
+      if (s?.title) $('title').textContent = s.title;
     }
 
     function show() {

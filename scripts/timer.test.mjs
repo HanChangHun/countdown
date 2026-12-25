@@ -80,6 +80,16 @@ test('a link gives back the same second, and no target for a date that does not 
   }
 });
 
+test('a link describes the whole countdown, also without a usable target', () => {
+  const read = (search) => parseLink(search, 'Countdown');
+  const target = at(2027, 0, 1);
+  assert.deepEqual(read('?at=2027-01-01T00:00&title=New+Year'), { target, title: 'New Year' });
+  assert.deepEqual(read(`?t=${target + 437}`), { target, title: null });
+  assert.deepEqual(read('?title=Party'), { target: null, title: 'Party' });
+  assert.deepEqual(read('?at=2027-01-01&title=Countdown'), { target: null, title: 'Countdown' });
+  for (const none of ['', '?title=', '?title=Countdown', '?from=mail']) assert.equal(read(none), null, none);
+});
+
 test('numbers that are no point in time give no target', () => {
   for (const ms of [1e300, NaN, Infinity, null, undefined, '5', {}]) assert.equal(toTarget(ms), null);
 });
