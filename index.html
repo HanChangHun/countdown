@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#1a1545">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Countdown Web</title>
+  <title>Countdown</title>
   <link rel="icon" href="assets/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -232,11 +232,6 @@
       color: rgba(255, 255, 255, 0.55);
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
-    }
-
     .controls {
       display: flex;
       justify-content: center;
@@ -338,15 +333,6 @@
       border-radius: 14px;
     }
 
-    .title-hint {
-      margin-top: 0.3rem;
-      margin-bottom: clamp(0.6rem, 1.4vh, 1rem);
-      font-size: clamp(0.65rem, 0.85vw, 0.78rem);
-      color: rgba(255, 255, 255, 0.45);
-      letter-spacing: 0.4px;
-      font-style: italic;
-    }
-
     .particles {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -396,20 +382,19 @@
 
   <div class="container">
     <div class="badge" id="badge">UPCOMING</div>
-    <h1 id="title" contenteditable="true" spellcheck="false" data-placeholder="Click to name" title="Click to rename">Countdown</h1>
-    <p class="title-hint">click the title to rename it</p>
+    <h1 id="title" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Click to name" title="Click to rename">Countdown</h1>
     <p class="meta-target"><span class="meta-label">Target</span><span id="metaTarget">--</span></p>
     <p class="meta-now"><span class="meta-label">Now</span><span id="metaNow">--</span></p>
 
     <div class="countdown" id="countdown"></div>
 
     <div class="controls">
-      <input type="date" id="dateInput">
+      <input type="date" id="dateInput" aria-label="Date">
       <select id="hourInput" aria-label="Hour"></select>
       <span style="opacity:0.5">:</span>
       <select id="minuteInput" aria-label="Minute"></select>
       <button class="primary" id="setBtn">Set</button>
-      <button class="ghost" id="resetBtn" title="Clear target and title">Reset</button>
+      <button class="ghost" id="resetBtn" title="Clear the target">Reset</button>
     </div>
     <p class="preset-label">Adjust target</p>
     <div class="preset-row">
