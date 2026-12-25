@@ -339,11 +339,11 @@ h1:focus:empty::before { opacity: 0.6; }
 
 .unit {
   flex: 0 0 auto;
-  width: clamp(52px, 15vw, 148px);
+  min-width: clamp(52px, 15vw, 148px);   /* grows from 1000 days on */
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: clamp(10px, 1.2vw, 18px);
-  padding: clamp(0.6rem, 3vw, 1.8rem) 0;
+  padding: clamp(0.6rem, 3vw, 1.8rem) 0.2rem;
   backdrop-filter: blur(20px);
   transition: transform 0.3s, box-shadow 0.3s;
 }
