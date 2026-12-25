@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.11
 
 - The background dots stand still. Moving ones kept the graphics card busy all the time, also while the window was hidden in the tray.
 - Every second is shown for exactly one second. Before, some appeared twice and others not at all.
