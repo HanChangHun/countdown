@@ -136,18 +136,27 @@ function showState(name) {
   $('badge').textContent = STATES[name].badge;
 }
 
+let lastDay = null;   // of the last call without a target
+
 // Does not touch the title, so typing is never disturbed.
 function paintTimer(target, now = Date.now()) {
-  const today = target != null && isoDate(target) === isoDate(now);
-  $('metaTarget').textContent = target == null ? 'Not set' : `${fmtDay(target)} ${fmtClock(target)}`;
-  $('metaNow').textContent = (today ? '' : `${fmtDay(now)} `) + fmtClock(now, true);
+  const today = isoDate(now);
+  const clock = fmtClock(now, true);
+  if (target == null) {
+    showState('unset');
+    $('metaTarget').textContent = 'Not set';
+    $('metaNow').textContent = `${fmtDay(now)} ${clock}`;
+    // The page stays open for days: pickers that still show the old day move on.
+    if (today !== lastDay && $('dateInput').value === lastDay) writeMsToInputs(now);
+    lastDay = today;
+    return;
+  }
 
-  if (target == null) { showState('unset'); return; }
-  const left = target - now;
+  $('metaTarget').textContent = `${fmtDay(target)} ${fmtClock(target)}`;
+  $('metaNow').textContent = isoDate(target) === today ? clock : `${fmtDay(now)} ${clock}`;
+  const left = secondsUntil(target, now);
   showState(left > 0 ? 'upcoming' : 'started');
-  const texts = left > 0
-    ? splitSeconds(secondsUntil(target, now)).map(pad)
-    : [fmtDuration(Math.floor(-left / 1000), 3)];
+  const texts = left > 0 ? splitSeconds(left).map(pad) : [fmtDuration(-left, 3)];
   $('countdown').querySelectorAll('.number').forEach((el, i) => { el.textContent = texts[i]; });
 }
 

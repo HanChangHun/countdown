@@ -56,6 +56,16 @@ test('+5 min in the middle of a second starts at 5:00', () => {
   assert.deepEqual(face(toTarget(now + 5 * MIN), now), ['UPCOMING', '2026.12.25 (Fri) 10:12:13', '10:07:13', '00 00 05 00']);
 });
 
+test('the pickers of an unset timer move on to the new day, but keep a date picked by hand', () => {
+  writeMsToInputs(at(2026, 11, 21, 9, 10));
+  paintTimer(null, at(2026, 11, 21, 9, 10));
+  paintTimer(null, at(2026, 11, 25, 11, 15));
+  assert.deepEqual([page.dateInput.value, page.hourInput.value, page.minuteInput.value], ['2026-12-25', 11, 15]);
+  page.dateInput.value = '2026-12-31';
+  paintTimer(null, at(2026, 11, 26));
+  assert.equal(page.dateInput.value, '2026-12-31');
+});
+
 test('durations start at their first unit that is not zero', () => {
   assert.deepEqual([59, 61, 3600, 2 * 86400 + 5].map((s) => fmtDuration(s, 3)), ['59s', '1m 01s', '1h 0m 00s', '2d 0h 0m']);
   assert.deepEqual([59, 61, 3600, 2 * 86400 + 5].map((s) => fmtDuration(s, 2)), ['59s', '1m 01s', '1h 0m', '2d 0h']);
