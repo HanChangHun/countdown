@@ -1,29 +1,27 @@
 const STORAGE_KEY = 'ch-countdown:v2';
-const LEGACY_KEY = 'ch-countdown:v1';
+const LEGACY_KEY = 'ch-countdown:v1';   // the single timer of the first versions
+const SIDEBAR_KEY = 'ch-countdown:sidebar';
+const PIN_KEY = 'ch-countdown:pin';
 
-// timers: [{ id, title, targetMs|null }]
+// Empty in a plain browser, where the page also runs for layout checks.
+const tauri = window.__TAURI__ ?? {};
+
+// timers: [{ id, title, targetMs|null }], never empty; selectedId is one of them.
 let timers = [];
 let selectedId = null;
 const pomo = new PomodoroPile(store);
 
-function uid() {
-  return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function newTimer(title, targetMs = null) {
+  const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  return { id, title, targetMs };
 }
+
+function selected() { return timers.find((t) => t.id === selectedId); }
 
 function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => (
+  return s.replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
-}
-
-function selected() {
-  return timers.find((t) => t.id === selectedId) || null;
-}
-
-function miniRemaining(t) {
-  if (t.targetMs == null) return 'not set';
-  const diff = t.targetMs - Date.now();
-  return diff <= 0 ? 'started' : fmtDuration(Math.floor(diff / 1000), 2);
 }
 
 // ---------- persistence ----------
@@ -32,28 +30,20 @@ function save() { store.set(STORAGE_KEY, { timers, selectedId }); }
 function load() {
   const s = store.get(STORAGE_KEY);
   if (Array.isArray(s?.timers)) {
-    timers = s.timers
-      .filter((t) => t && typeof t.id === 'string')
-      .map((t) => ({
-        id: t.id,
-        title: typeof t.title === 'string' ? t.title : '',
-        targetMs: Number.isFinite(t.targetMs) ? t.targetMs : null,
-      }));
-    selectedId = s.selectedId;
+    timers = s.timers.filter((t) => typeof t?.id === 'string').map((t) => ({
+      id: t.id,
+      title: typeof t.title === 'string' ? t.title : '',
+      targetMs: Number.isFinite(t.targetMs) ? t.targetMs : null,
+    }));
   }
-
-  // Migrate the old single-timer state.
-  const old = timers.length ? null : store.get(LEGACY_KEY);
-  if (old) {
-    timers = [{
-      id: uid(),
-      title: typeof old.title === 'string' ? old.title : 'Meeting',
-      targetMs: Number.isFinite(old.target) ? old.target : null,
-    }];
+  if (!timers.length) {
+    const old = store.get(LEGACY_KEY);
+    timers = [newTimer(
+      typeof old?.title === 'string' ? old.title : 'Meeting',
+      Number.isFinite(old?.target) ? old.target : null,
+    )];
   }
-
-  if (!timers.length) timers = [{ id: uid(), title: 'Meeting', targetMs: null }];
-  if (!selected()) selectedId = timers[0].id;
+  selectedId = (timers.find((t) => t.id === s?.selectedId) ?? timers[0]).id;
 }
 
 // ---------- daily Pomodoro pile ----------
@@ -61,7 +51,7 @@ const POMO_MAX_GLYPHS = 5;   // keep the shelf on one row; show "+N" beyond it
 
 // The pile shows only for a timer literally titled "Pomodoro". justGrew pops the
 // newest 🍅. A signature guard skips redundant re-renders on the 1 Hz tick.
-function renderPomoPile(justGrew) {
+function renderPomoPile(justGrew = false) {
   const shelf = $('pomoShelf');
   const pile = $('pomoPile');
   const show = isPomodoroTimer(selected());
@@ -86,27 +76,29 @@ function renderPomoPile(justGrew) {
 }
 
 // ---------- sidebar ----------
+function miniRemaining(t) {
+  if (t.targetMs == null) return 'not set';
+  const left = t.targetMs - Date.now();
+  return left > 0 ? fmtDuration(Math.floor(left / 1000), 2) : 'started';
+}
+
 function renderSidebar() {
-  $('timerList').innerHTML = timers.map((t) => {
-    const expired = t.targetMs != null && t.targetMs - Date.now() <= 0;
-    const cls = `timer-item${t.id === selectedId ? ' active' : ''}${expired ? ' expired' : ''}`;
-    return `
-    <li class="${cls}" data-id="${t.id}">
+  $('timerList').innerHTML = timers.map((t) => `
+    <li class="timer-item${t.id === selectedId ? ' active' : ''}" data-id="${escapeHtml(t.id)}">
       <span class="ti-title">${escapeHtml(t.title || 'Untitled')}</span>
-      <span class="ti-rem" data-rem>${miniRemaining(t)}</span>
+      <span class="ti-rem"></span>
       <button class="ti-del" type="button" title="Remove" aria-label="Remove timer">×</button>
-    </li>`;
-  }).join('');
+    </li>`).join('');
+  updateSidebarTimes();
 }
 
 function updateSidebarTimes() {
-  for (const li of $('timerList').children) {
-    const t = timers.find((x) => x.id === li.dataset.id);
-    if (!t) continue;
-    const rem = li.querySelector('[data-rem]');
-    if (rem) rem.textContent = miniRemaining(t);
-    li.classList.toggle('expired', t.targetMs != null && t.targetMs - Date.now() <= 0);
-  }
+  timers.forEach((t, i) => {
+    const li = $('timerList').children[i];
+    const text = miniRemaining(t);
+    li.querySelector('.ti-rem').textContent = text;
+    li.classList.toggle('expired', text === 'started');
+  });
 }
 
 // ---------- arrival notification (desktop / Tauri only) ----------
@@ -127,15 +119,13 @@ function notifyArrivals() {
   pendingArrivals = next;
 }
 
-function sendArrivalNotification(t) {
-  const api = window.__TAURI__ && window.__TAURI__.notification;
+async function sendArrivalNotification(t) {
+  const api = tauri.notification;
   if (!api) return;
-  Promise.resolve(api.isPermissionGranted())
-    .then((ok) => ok || api.requestPermission().then((p) => p === 'granted'))
-    .then((ok) => {
-      if (ok) api.sendNotification({ title: t.title || 'Countdown', body: 'Time\'s up!' });
-    })
-    .catch(() => { /* ignore */ });
+  try {
+    const ok = await api.isPermissionGranted() || await api.requestPermission() === 'granted';
+    if (ok) api.sendNotification({ title: t.title || 'Countdown', body: 'Time\'s up!' });
+  } catch { /* ignore */ }
 }
 
 function tick() {
@@ -147,71 +137,50 @@ function tick() {
 }
 
 // ---------- timer actions ----------
-function selectTimer(id) {
-  selectedId = id;
-  const sel = selected();
-  if (!sel) return;
-  $('title').textContent = sel.title || '';
-  writeMsToInputs(sel.targetMs ?? Date.now());
-  save();
-  paintTimer(sel.targetMs);
+// Each action changes the state and ends with saveAndShow().
+function saveAndShow() { save(); show(); }
+
+function show() {
+  const { title, targetMs } = selected();
+  $('title').textContent = title;
+  writeMsToInputs(targetMs ?? Date.now());
+  paintTimer(targetMs);
   renderSidebar();
-  renderPomoPile(false);
+  renderPomoPile();
 }
+
+function selectTimer(id) { selectedId = id; saveAndShow(); }
 
 // Keep full precision so a preset adds its exact delta (e.g. +5 min off "now"
 // stays a full 5:00 instead of losing the current seconds).
-function setTarget(ms) {
-  selected().targetMs = ms;
-  writeMsToInputs(ms ?? Date.now());
-  save();
-  paintTimer(ms);
-  renderSidebar();
-}
+function setTarget(ms) { selected().targetMs = ms; saveAndShow(); }
 
+// Without show(): the title and the pickers can be in the middle of an edit.
 function setTitle(text) {
   selected().title = text;
   save();
   renderSidebar();
-  renderPomoPile(false);   // typing "Pomodoro" reveals the pile; editing it away hides it
-}
-
-function addTimer() {
-  const t = { id: uid(), title: `Timer ${timers.length + 1}`, targetMs: null };
-  timers.push(t);
-  selectTimer(t.id);
+  renderPomoPile();   // typing "Pomodoro" reveals the pile; editing it away hides it
 }
 
 function deleteTimer(id) {
   const i = timers.findIndex((t) => t.id === id);
-  if (i < 0) return;
-  timers.splice(i, 1);
-  if (!timers.length) timers.push({ id: uid(), title: 'Meeting', targetMs: null });
-  if (selectedId === id) selectedId = timers[Math.min(i, timers.length - 1)].id;
-  const sel = selected();
-  $('title').textContent = sel.title || '';
-  writeMsToInputs(sel.targetMs ?? Date.now());
-  save();
-  paintTimer(sel.targetMs);
-  renderSidebar();
-  renderPomoPile(false);
+  timers = timers.filter((t) => t.id !== id);
+  if (!timers.length) timers = [newTimer('Meeting')];
+  if (id === selectedId) selectedId = timers[Math.min(i, timers.length - 1)].id;
+  saveAndShow();
 }
 
 // ---------- event wiring ----------
 connectControls(() => selected().targetMs, setTarget, setTitle);
 
+// The 🍅 button enters Pomodoro mode: name the timer so the daily pile shows,
+// run a 25-minute session, and watch its target to grow a 🍅 when it lands.
 $('pomodoroBtn').addEventListener('click', () => {
   const sel = selected();
-  if (!sel) return;
-  // The 🍅 button enters Pomodoro mode: name the timer so the daily pile shows,
-  // run a 25-minute session, and watch its target to grow a 🍅 when it lands.
-  if (!isPomodoroTimer(sel)) {
-    sel.title = 'Pomodoro';
-    $('title').textContent = 'Pomodoro';
-  }
+  if (!isPomodoroTimer(sel)) sel.title = 'Pomodoro';
   setTarget(Date.now() + 25 * 60000);
   pomo.arm(sel);
-  renderPomoPile(false);
 });
 
 // Click a 🍅 to drop it from today's pile — a quick fade, then the count falls.
@@ -219,13 +188,13 @@ $('pomoPile').addEventListener('click', (e) => {
   const t = e.target.closest('.pomo-t');
   if (!t || t.classList.contains('leaving')) return;
   t.classList.add('leaving');
-  setTimeout(() => {
-    pomo.remove();
-    renderPomoPile(false);
-  }, 200);
+  setTimeout(() => { pomo.remove(); renderPomoPile(); }, 200);
 });
 
-$('addTimer').addEventListener('click', addTimer);
+$('addTimer').addEventListener('click', () => {
+  timers.push(newTimer(`Timer ${timers.length + 1}`));
+  selectTimer(timers.at(-1).id);
+});
 
 $('timerList').addEventListener('click', (e) => {
   const li = e.target.closest('.timer-item');
@@ -235,7 +204,6 @@ $('timerList').addEventListener('click', (e) => {
 });
 
 // Sidebar drawer toggle — closed by default, remembers your choice.
-const SIDEBAR_KEY = 'ch-countdown:sidebar';
 function setSidebar(open) {
   document.body.classList.toggle('sidebar-open', open);
   const btn = $('sidebarToggle');
@@ -249,19 +217,18 @@ $('sidebarToggle').addEventListener('click', () => {
 
 // Desktop (Tauri): open the credit link in the system browser. A plain browser
 // has no window.__TAURI__, so it falls through to the normal <a target="_blank">.
-const creditLink = document.querySelector('.credit a');
-if (creditLink && window.__TAURI__ && window.__TAURI__.opener) {
+if (tauri.opener) {
+  const creditLink = document.querySelector('.credit a');
   creditLink.addEventListener('click', (e) => {
     e.preventDefault();
-    window.__TAURI__.opener.openUrl(creditLink.href);
+    tauri.opener.openUrl(creditLink.href);
   });
 }
 
 // ---------- auto-update (desktop / Tauri only) ----------
 function flashCheckLabel(text) {
   const btn = $('checkUpdates');
-  if (!btn) return;
-  if (!btn.dataset.orig) btn.dataset.orig = btn.textContent;
+  btn.dataset.orig ??= btn.textContent;
   btn.textContent = text;
   clearTimeout(flashCheckLabel._t);
   flashCheckLabel._t = setTimeout(() => { btn.textContent = btn.dataset.orig; }, 2500);
@@ -285,11 +252,9 @@ function showUpdate(update) {
 }
 
 async function checkForUpdates(manual) {
-  const api = window.__TAURI__ && window.__TAURI__.updater;
-  if (!api) return;
   if (manual) flashCheckLabel('Checking…');
   try {
-    const update = await api.check();
+    const update = await tauri.updater.check();
     if (update) showUpdate(update);
     else if (manual) flashCheckLabel('You’re up to date');
   } catch (e) {
@@ -297,76 +262,59 @@ async function checkForUpdates(manual) {
   }
 }
 
-(function initUpdates() {
-  const btn = $('checkUpdates');
-  if (!btn) return;
-  if (window.__TAURI__ && window.__TAURI__.updater) {
-    btn.addEventListener('click', () => checkForUpdates(true));
-    checkForUpdates(false);   // silent check on startup
-    // The widget tends to stay open for days — re-check daily so updates land.
-    setInterval(() => checkForUpdates(false), 24 * 60 * 60 * 1000);
-  } else {
-    btn.hidden = true;        // plain browser (web build): no updater
-  }
-})();
+$('checkUpdates').hidden = !tauri.updater;   // plain browser: no updater
+if (tauri.updater) {
+  $('checkUpdates').addEventListener('click', () => checkForUpdates(true));
+  checkForUpdates(false);   // silent check on startup
+  // The widget tends to stay open for days — re-check daily so updates land.
+  setInterval(() => checkForUpdates(false), 24 * 60 * 60 * 1000);
+}
 
 // ---------- start with Windows (desktop / Tauri only) ----------
 // Backed by Rust commands so the tray menu's check item and this checkbox
-// stay in sync whichever side toggles; the row stays hidden in the web build.
+// stay in sync whichever side toggles; the row stays hidden in a browser.
 (async function initAutostart() {
-  const row = $('autostartRow');
-  const core = window.__TAURI__ && window.__TAURI__.core;
-  if (!row || !core) return;
+  if (!tauri.core) return;
   const box = $('autostartToggle');
-  try { box.checked = !!(await core.invoke('is_autostart_enabled')); } catch (e) { return; }
-  row.hidden = false;
+  try { box.checked = await tauri.core.invoke('is_autostart_enabled'); } catch (e) { return; }
+  $('autostartRow').hidden = false;
   box.addEventListener('change', async () => {
     try {
       // The command returns what Windows actually recorded.
-      box.checked = !!(await core.invoke('set_autostart_cmd', { enable: box.checked }));
+      box.checked = await tauri.core.invoke('set_autostart_cmd', { enable: box.checked });
     } catch (e) {
       box.checked = !box.checked;
     }
   });
   // Toggled from the tray menu.
-  window.__TAURI__.event.listen('autostart-changed', (e) => { box.checked = !!e.payload; });
+  tauri.event.listen('autostart-changed', (e) => { box.checked = e.payload; });
 })();
 
 // ---------- init ----------
 fillPickers();
 scatterDots();
 load();
-const initSel = selected();
-$('title').textContent = initSel.title || '';
-writeMsToInputs(initSel.targetMs ?? Date.now());
-renderSidebar();
-
+show();
 setSidebar(store.get(SIDEBAR_KEY) === 1);
-
 everySecond(tick);
 
-// ---- Custom titlebar (frameless Tauri window) -------------------------
-(() => {
-  const bar = document.getElementById('titlebar');
-  if (!bar) return;
-  if (!window.__TAURI__?.window) {
-    document.body.classList.add('no-titlebar'); // 웹으로 열면 숨김
-    return;
-  }
-  const appWindow = window.__TAURI__.window.getCurrentWindow();
-  document.getElementById('winMinBtn').addEventListener('click', () => appWindow.minimize());
-  document.getElementById('winCloseBtn').addEventListener('click', () => appWindow.close());
+// ---------- custom titlebar (frameless Tauri window) ----------
+if (tauri.window) {
+  const appWindow = tauri.window.getCurrentWindow();
+  $('winMinBtn').addEventListener('click', () => appWindow.minimize());
+  $('winCloseBtn').addEventListener('click', () => appWindow.close());
 
   // 📌 always-on-top pin — remembered across launches.
-  const PIN_KEY = 'ch-countdown:pin';
-  const pinBtn = document.getElementById('winPinBtn');
-  function applyPin(on) {
+  const pinBtn = $('winPinBtn');
+  const applyPin = (on) => {
     pinBtn.classList.toggle('on', on);
     pinBtn.setAttribute('aria-pressed', String(on));
     pinBtn.title = on ? 'Unpin from top' : 'Keep on top';
     appWindow.setAlwaysOnTop(on);
     store.set(PIN_KEY, on ? 1 : 0);
-  }
+  };
   pinBtn.addEventListener('click', () => applyPin(!pinBtn.classList.contains('on')));
   if (store.get(PIN_KEY) === 1) applyPin(true);
-})();
+} else {
+  document.body.classList.add('no-titlebar');   // a browser has its own
+}
