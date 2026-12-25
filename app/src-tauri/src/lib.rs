@@ -13,7 +13,6 @@ use tauri_plugin_autostart::ManagerExt;
 // checkbox whichever side toggles it.
 struct AutostartItem(CheckMenuItem<tauri::Wry>);
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // Registered first so a second launch exits before any other plugin or
@@ -29,9 +28,8 @@ pub fn run() {
         ))
         // Open external links (the credit link) in the system browser.
         .plugin(tauri_plugin_opener::init())
-        // Secure auto-update (signed GitHub releases) + relaunch after install.
+        // Auto-update from signed GitHub releases; the installer restarts the app.
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
         // Desktop notification when a countdown hits zero.
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {

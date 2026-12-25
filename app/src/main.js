@@ -617,8 +617,7 @@ function showUpdate(update) {
     b.disabled = true;
     b.textContent = 'Installing…';
     try {
-      await update.downloadAndInstall();
-      await window.__TAURI__.process.relaunch();
+      await update.downloadAndInstall();   // the installer closes and reopens the app
     } catch (e) {
       $('updateMsg').textContent = 'Update failed — try again later';
       b.disabled = false;

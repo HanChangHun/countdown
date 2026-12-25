@@ -11,10 +11,6 @@
     "core:window:allow-set-always-on-top",
     "notification:default",
     "opener:allow-open-url",
-    "updater:default",
-    "updater:allow-check",
-    "updater:allow-download-and-install",
-    "process:default",
-    "process:allow-restart"
+    "updater:default"
   ]
 }
