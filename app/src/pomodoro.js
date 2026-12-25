@@ -46,10 +46,12 @@ class PomodoroPile {
     const t = timers.find((x) => x.id === this.armId);
     const intact = !!t && t.targetMs === this.armTarget && isPomodoroTimer(t);
     if (intact && this.now() < this.armTarget) return false;
-    if (intact) this.count += 1;
+    // With the app closed it can have ended on an earlier day.
+    const grew = intact && isoDate(this.armTarget) === this.date;
+    if (grew) this.count += 1;
     this.armId = this.armTarget = null;
     this.save();
-    return intact;
+    return grew;
   }
 
   remove() {

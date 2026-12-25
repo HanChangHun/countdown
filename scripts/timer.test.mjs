@@ -91,6 +91,14 @@ test('a finished session joins the pile once, and a new day starts an empty pile
   assert.equal(pile.count, 0);
 });
 
+test('a session that ended yesterday while the app was closed does not count for today', () => {
+  const timer = session(at(2026, 11, 24, 18));
+  const storage = memory({ date: '2026-12-24', count: 3, armId: 'a', armTarget: timer.targetMs });
+  const pile = new PomodoroPile(storage, () => at(2026, 11, 25, 9));
+  assert.equal(pile.harvest([timer]), false);
+  assert.deepEqual([pile.count, pile.armId], [0, null]);
+});
+
 test('a session is dropped when its timer gets another target or name, or is removed', () => {
   const now = at(2026, 11, 25, 10);
   const timer = session(now - 1);
