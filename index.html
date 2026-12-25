@@ -226,13 +226,6 @@
       letter-spacing: 0.5px;
     }
 
-    .unset-prompt .hint {
-      font-size: clamp(0.7rem, 0.95vw, 0.85rem);
-      text-transform: uppercase;
-      letter-spacing: 2px;
-      color: rgba(255, 255, 255, 0.25);
-    }
-
     .badge[data-state="unset"] {
       background: rgba(255, 255, 255, 0.06);
       border-color: rgba(255, 255, 255, 0.15);
@@ -418,24 +411,7 @@
     <p class="meta-target"><span class="meta-label">Target</span><span id="metaTarget">--</span></p>
     <p class="meta-now"><span class="meta-label">Now</span><span id="metaNow">--</span></p>
 
-    <div class="countdown" id="countdown">
-      <div class="unit">
-        <div class="number" id="days">--</div>
-        <div class="label">Days</div>
-      </div>
-      <div class="unit">
-        <div class="number" id="hours">--</div>
-        <div class="label">Hours</div>
-      </div>
-      <div class="unit">
-        <div class="number" id="minutes">--</div>
-        <div class="label">Min</div>
-      </div>
-      <div class="unit">
-        <div class="number" id="seconds">--</div>
-        <div class="label">Sec</div>
-      </div>
-    </div>
+    <div class="countdown" id="countdown"></div>
 
     <div class="controls">
       <input type="date" id="dateInput">
@@ -459,100 +435,14 @@
 
   <p class="credit">by <a href="https://github.com/HanChangHun" target="_blank" rel="noopener">HanChangHun</a></p>
 
+  <script src="app/src/timer.js"></script>
   <script>
     const STORAGE_KEY = 'ch-countdown:v1';
-    const DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
     let targetMs = null;
-    let rafId = null;
 
-    const $ = (id) => document.getElementById(id);
-
-    function pad(n) { return String(n).padStart(2, '0'); }
-
-    function fmtDateTime(d) {
-      const y = d.getFullYear();
-      const m = d.getMonth() + 1;
-      const day = d.getDate();
-      const wd = DAYS_EN[d.getDay()];
-      const hh = pad(d.getHours());
-      const mm = pad(d.getMinutes());
-      return `${y}.${m}.${day} (${wd}) ${hh}:${mm}`;
-    }
-
-    function fmtTimeWithSeconds(d) {
-      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    }
-
-    function isSameDay(a, b) {
-      return a.getFullYear() === b.getFullYear()
-        && a.getMonth() === b.getMonth()
-        && a.getDate() === b.getDate();
-    }
-
-    function fmtElapsed(ms) {
-      const totalSec = Math.floor(ms / 1000);
-      const d = Math.floor(totalSec / 86400);
-      const h = Math.floor((totalSec % 86400) / 3600);
-      const m = Math.floor((totalSec % 3600) / 60);
-      const s = totalSec % 60;
-      if (d > 0) return `${d}d ${h}h ${m}m`;
-      if (h > 0) return `${h}h ${m}m ${pad(s)}s`;
-      if (m > 0) return `${m}m ${pad(s)}s`;
-      return `${s}s`;
-    }
-
-    function toDateInputValue(ms) {
-      const d = new Date(ms);
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    }
-
-    function readInputsToMs() {
-      const dv = $('dateInput').value;
-      if (!dv) return null;
-      const [y, m, d] = dv.split('-').map(Number);
-      const h = Number($('hourInput').value);
-      const min = Number($('minuteInput').value);
-      const t = new Date(y, m - 1, d, h, min, 0, 0).getTime();
-      return Number.isFinite(t) ? t : null;
-    }
-
-    const MINUTE_STEP = 5;
-
-    function writeMsToInputs(ms) {
-      const d = new Date(ms);
-      $('dateInput').value = toDateInputValue(ms);
-      $('hourInput').value = String(d.getHours());
-      const snapped = Math.round(d.getMinutes() / MINUTE_STEP) * MINUTE_STEP;
-      $('minuteInput').value = String(snapped >= 60 ? 60 - MINUTE_STEP : snapped);
-    }
-
-    function populateSelectOptions() {
-      const hourSel = $('hourInput');
-      for (let h = 0; h < 24; h++) {
-        const opt = document.createElement('option');
-        opt.value = String(h);
-        opt.textContent = pad(h);
-        hourSel.appendChild(opt);
-      }
-      const minSel = $('minuteInput');
-      for (let m = 0; m < 60; m += MINUTE_STEP) {
-        const opt = document.createElement('option');
-        opt.value = String(m);
-        opt.textContent = pad(m);
-        minSel.appendChild(opt);
-      }
-    }
-
-    function saveState() {
-      const title = $('title').textContent.trim();
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          target: targetMs,
-          title,
-        }));
-      } catch (e) { /* ignore */ }
-      syncUrl(title);
+    function save() {
+      store.set(STORAGE_KEY, { target: targetMs, title: $('title').textContent.trim() });
+      syncUrl();
     }
 
     function fmtIsoLocal(ms) {
@@ -568,18 +458,17 @@
       return new Date(+y, +mo - 1, +d, +h, +mi, 0, 0).getTime();
     }
 
-    function syncUrl(title) {
-      // Manually construct query string so `:` in the ISO timestamp and
-      // spaces in the title stay readable in the address bar.
+    // Built by hand so `:` in the time and spaces in the title stay readable in the
+    // address bar.
+    function syncUrl() {
+      const title = $('title').textContent.trim();
       const parts = [];
       if (targetMs != null) parts.push(`at=${fmtIsoLocal(targetMs)}`);
       if (title) parts.push(`title=${encodeURIComponent(title).replace(/%20/g, '+')}`);
-      const qs = parts.join('&');
-      const newUrl = qs ? `${location.pathname}?${qs}` : location.pathname;
-      history.replaceState(null, '', newUrl);
+      history.replaceState(null, '', location.pathname + (parts.length ? `?${parts.join('&')}` : ''));
     }
 
-    function loadState() {
+    function load() {
       const url = new URL(window.location.href);
       const qAt = url.searchParams.get('at');
       const qTarget = url.searchParams.get('t');
@@ -594,185 +483,26 @@
       if (qTitle) $('title').textContent = qTitle;
 
       if (targetMs == null) {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const s = JSON.parse(raw);
-            if (Number.isFinite(s.target)) targetMs = s.target;
-            if (s.title) $('title').textContent = s.title;
-          }
-        } catch (e) { /* ignore */ }
+        const s = store.get(STORAGE_KEY);
+        if (Number.isFinite(s?.target)) targetMs = s.target;
+        if (s?.title) $('title').textContent = s.title;
       }
-
     }
 
-    function setTarget(ms, { sync = true } = {}) {
-      targetMs = ms;
-      writeMsToInputs(ms);
-      if (sync) saveState();
-      updateMeta();
-      startLoop();
+    function show() {
+      writeMsToInputs(targetMs ?? Date.now());
+      paintTimer(targetMs);
     }
 
-    function updateMeta() {
-      const now = new Date();
-      if (targetMs == null) {
-        $('metaTarget').textContent = 'Not set';
-        $('metaNow').textContent = `${fmtDateTime(now)}:${pad(now.getSeconds())}`;
-        return;
-      }
-      const target = new Date(targetMs);
-      $('metaTarget').textContent = fmtDateTime(target);
-      $('metaNow').textContent = isSameDay(target, now)
-        ? fmtTimeWithSeconds(now)
-        : `${fmtDateTime(now)}:${pad(now.getSeconds())}`;
-    }
+    function setTarget(ms) { targetMs = ms; save(); show(); }
 
-    const ACTIVE_HTML = `
-      <div class="unit"><div class="number" id="days">--</div><div class="label">Days</div></div>
-      <div class="unit"><div class="number" id="hours">--</div><div class="label">Hours</div></div>
-      <div class="unit"><div class="number" id="minutes">--</div><div class="label">Min</div></div>
-      <div class="unit"><div class="number" id="seconds">--</div><div class="label">Sec</div></div>`;
-
-    const ELAPSED_HTML = `
-      <div class="elapsed">
-        <div class="number" id="elapsedNumber">--</div>
-        <div class="label" id="elapsedLabel">Started ago</div>
-      </div>`;
-
-    const UNSET_HTML = `
-      <div class="unset-prompt">
-        <div>Set a target time to start the countdown</div>
-        <div class="hint">Pick a date &amp; time below, or use a preset</div>
-      </div>`;
-
-    const STATE_HTML = {
-      active: ACTIVE_HTML,
-      expired: ELAPSED_HTML,
-      unset: UNSET_HTML,
-    };
-
-    function setCountdownState(state) {
-      const cd = $('countdown');
-      if (cd.dataset.state === state) return;
-      cd.dataset.state = state;
-      cd.innerHTML = STATE_HTML[state];
-    }
-
-    const BADGE_TEXT = {
-      upcoming: 'UPCOMING',
-      started: 'STARTED',
-      unset: 'NOT SET',
-    };
-
-    function setBadgeState(state) {
-      const b = $('badge');
-      if (b.dataset.state === state) return;
-      b.dataset.state = state;
-      b.textContent = BADGE_TEXT[state];
-    }
-
-    function render() {
-      if (targetMs == null) {
-        setCountdownState('unset');
-        setBadgeState('unset');
-        return;
-      }
-
-      const diff = targetMs - Date.now();
-
-      if (diff <= 0) {
-        setCountdownState('expired');
-        setBadgeState('started');
-        const elapsed = -diff;
-        $('elapsedNumber').textContent = fmtElapsed(elapsed);
-        $('elapsedLabel').textContent = 'Started ago';
-        rafId = requestAnimationFrame(render);
-        return;
-      }
-
-      setCountdownState('active');
-      setBadgeState('upcoming');
-
-      const days = Math.floor(diff / 86400000);
-      const hours = Math.floor((diff % 86400000) / 3600000);
-      const minutes = Math.floor((diff % 3600000) / 60000);
-      const seconds = Math.floor((diff % 60000) / 1000);
-
-      $('days').textContent = pad(days);
-      $('hours').textContent = pad(hours);
-      $('minutes').textContent = pad(minutes);
-      $('seconds').textContent = pad(seconds);
-
-      rafId = requestAnimationFrame(render);
-    }
-
-    function startLoop() {
-      if (rafId) cancelAnimationFrame(rafId);
-      render();
-    }
-
-    // Event wiring
-    $('setBtn').addEventListener('click', () => {
-      const ms = readInputsToMs();
-      if (ms != null) setTarget(ms);
-    });
-
-    $('resetBtn').addEventListener('click', () => {
-      targetMs = null;
-      saveState();
-      writeMsToInputs(Date.now());
-      updateMeta();
-      if (rafId) cancelAnimationFrame(rafId);
-      render();
-    });
-
-    $('title').addEventListener('input', () => {
-      // If user cleared everything, collapse whitespace so :empty::before
-      // placeholder can show.
-      if (!$('title').textContent.trim()) $('title').textContent = '';
-      saveState();
-    });
-    $('title').addEventListener('blur', saveState);
-    $('title').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); }
-    });
-
-    document.querySelectorAll('[data-preset]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mins = Number(btn.dataset.preset);
-        const base = targetMs ?? Date.now();
-        setTarget(base + mins * 60000);
-      });
-    });
-
-    // Particles
-    (function createParticles() {
-      const container = $('particles');
-      for (let i = 0; i < 40; i++) {
-        const p = document.createElement('div');
-        p.className = 'particle';
-        p.style.left = Math.random() * 100 + '%';
-        p.style.animationDuration = (6 + Math.random() * 10) + 's';
-        p.style.animationDelay = -(Math.random() * 16) + 's';
-        p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
-        container.appendChild(p);
-      }
-    })();
-
-    // Init
-    populateSelectOptions();
-    loadState();
-    if (targetMs == null) {
-      writeMsToInputs(Date.now());
-      updateMeta();
-      render();
-    } else {
-      setTarget(targetMs, { sync: false });
-    }
-    // Normalize the URL to the current canonical format (legacy ?t=<ms> -> ?at=ISO).
-    syncUrl($('title').textContent.trim());
-    setInterval(updateMeta, 1000);
+    fillPickers();
+    scatterDots();
+    load();
+    syncUrl();   // a legacy ?t=<ms> link becomes ?at=
+    show();
+    connectControls(() => targetMs, setTarget, save);
+    everySecond(() => paintTimer(targetMs));
   </script>
 </body>
 </html>
