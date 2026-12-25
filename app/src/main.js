@@ -185,21 +185,6 @@ function load() {
 
   if (!timers.length) timers = [{ id: uid(), title: 'Meeting', targetMs: null }];
   if (!selected()) selectedId = timers[0].id;
-
-  // URL params apply to the selected timer (sharing / testing).
-  const url = new URL(window.location.href);
-  const at = url.searchParams.get('at');
-  const t = url.searchParams.get('t');
-  const title = url.searchParams.get('title');
-  const sel = selected();
-  if (at) {
-    const ms = Date.parse(at);
-    if (Number.isFinite(ms)) sel.targetMs = Math.floor(ms / 1000) * 1000;
-  } else if (t) {
-    const ms = Number(t);
-    if (Number.isFinite(ms) && ms > 0) sel.targetMs = Math.floor(ms / 1000) * 1000;
-  }
-  if (title != null) sel.title = title.trim();
 }
 
 // ---------- daily Pomodoro pile ----------
@@ -699,7 +684,6 @@ renderSidebar();
 
 let sbOpen = false;
 try { sbOpen = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch (e) { /* ignore */ }
-if (new URLSearchParams(location.search).get('sb') === '1') sbOpen = true;
 setSidebar(sbOpen);
 
 startLoop();
