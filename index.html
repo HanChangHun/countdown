@@ -13,20 +13,14 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      overflow: hidden;
-      overscroll-behavior: none;
-      -webkit-overflow-scrolling: touch;
-    }
+    html { overscroll-behavior: none; }
 
     body {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      min-height: 100vh;
+      min-height: 100dvh;
       background: #1a1545;
       color: #fff;
       font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -47,6 +41,7 @@
       padding: clamp(1.5rem, 3vw, 3rem);
       max-width: min(80vw, 820px);
       width: 100%;
+      margin-block: auto;   /* centered, but the top stays in reach on a low screen */
     }
 
     .badge {
@@ -72,6 +67,7 @@
       margin-right: auto;
       font-size: clamp(2rem, 4vw, 4rem);
       font-weight: 700;
+      overflow-wrap: anywhere;
       margin-bottom: clamp(0.4rem, 1vh, 0.8rem);
       background: linear-gradient(to right, #f7797d, #FBD786);
       -webkit-background-clip: text;
@@ -347,15 +343,10 @@
     }
 
     .credit {
-      position: fixed;
-      bottom: clamp(0.6rem, 1.6vh, 1.2rem);
-      left: 50%;
-      transform: translateX(-50%);
+      margin-bottom: clamp(0.6rem, 1.6vh, 1.2rem);
       font-size: clamp(0.65rem, 0.8vw, 0.75rem);
       color: rgba(255, 255, 255, 0.22);
       letter-spacing: 0.5px;
-      white-space: nowrap;
-      z-index: 1;
     }
 
     .credit a {
@@ -372,7 +363,9 @@
 
     @media (max-width: 600px) {
       .container { max-width: 100%; }
-      html, body { overflow: auto; }
+      /* All four tiles stay in one row. */
+      .countdown { flex-wrap: nowrap; }
+      .unit { flex: 1 1 0; min-width: min-content; }
     }
   </style>
 </head>
