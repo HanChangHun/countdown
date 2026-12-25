@@ -210,16 +210,6 @@ $('sidebarToggle').addEventListener('click', () => {
   setSidebar(!document.body.classList.contains('sidebar-open'));
 });
 
-// Desktop (Tauri): open the credit link in the system browser. A plain browser
-// has no window.__TAURI__, so it falls through to the normal <a target="_blank">.
-if (tauri.opener) {
-  const creditLink = document.querySelector('.credit a');
-  creditLink.addEventListener('click', (e) => {
-    e.preventDefault();
-    tauri.opener.openUrl(creditLink.href);
-  });
-}
-
 // ---------- auto-update (desktop / Tauri only) ----------
 function flashCheckLabel(text) {
   const btn = $('checkUpdates');

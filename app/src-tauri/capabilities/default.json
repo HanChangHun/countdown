@@ -10,7 +10,7 @@
     "core:window:allow-close",
     "core:window:allow-set-always-on-top",
     "notification:default",
-    "opener:allow-open-url",
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://github.com/HanChangHun" }] },
     "updater:default"
   ]
 }
