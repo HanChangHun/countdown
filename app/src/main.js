@@ -4,10 +4,7 @@ const LEGACY_KEY = 'ch-countdown:v1';
 // timers: [{ id, title, targetMs|null }]
 let timers = [];
 let selectedId = null;
-
-// Daily Pomodoro pile — completed 25-min sessions, counted per calendar day.
-const POMO_KEY = 'ch-countdown:pomo';
-let pomo = { date: '', count: 0, armId: null, armTarget: null };
+const pomo = new PomodoroPile(store);
 
 function uid() {
   return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -60,55 +57,6 @@ function load() {
 }
 
 // ---------- daily Pomodoro pile ----------
-function loadPomo() {
-  const s = store.get(POMO_KEY);
-  if (s) {
-    pomo = {
-      date: typeof s.date === 'string' ? s.date : '',
-      count: Number.isFinite(s.count) ? s.count : 0,
-      armId: typeof s.armId === 'string' ? s.armId : null,
-      armTarget: Number.isFinite(s.armTarget) ? s.armTarget : null,
-    };
-  }
-  ensurePomoToday();
-}
-
-function savePomo() { store.set(POMO_KEY, pomo); }
-
-// Roll the pile over at midnight: a new calendar day starts the count fresh.
-function ensurePomoToday() {
-  const t = isoDate(Date.now());
-  if (pomo.date !== t) { pomo.date = t; pomo.count = 0; savePomo(); }
-}
-
-function isPomodoroTimer(t) {
-  return !!t && t.title.trim().toLowerCase() === 'pomodoro';
-}
-
-// Watch one timer's exact target; when it lands, a 🍅 joins today's pile.
-function armPomodoro(id, target) {
-  pomo.armId = id;
-  pomo.armTarget = target;
-  savePomo();
-}
-
-// Called each tick. Grows a 🍅 when the armed Pomodoro finishes; disarms quietly
-// if the watched timer was retargeted, renamed out of Pomodoro, or removed.
-function harvestPomodoro() {
-  if (pomo.armId == null) return false;
-  const t = timers.find((x) => x.id === pomo.armId);
-  if (!t || t.targetMs !== pomo.armTarget || !isPomodoroTimer(t)) {
-    pomo.armId = null; pomo.armTarget = null; savePomo();
-    return false;
-  }
-  if (Date.now() < pomo.armTarget) return false;
-  ensurePomoToday();
-  pomo.count += 1;
-  pomo.armId = null; pomo.armTarget = null;
-  savePomo();
-  return true;
-}
-
 const POMO_MAX_GLYPHS = 5;   // keep the shelf on one row; show "+N" beyond it
 
 // The pile shows only for a timer literally titled "Pomodoro". justGrew pops the
@@ -116,8 +64,6 @@ const POMO_MAX_GLYPHS = 5;   // keep the shelf on one row; show "+N" beyond it
 function renderPomoPile(justGrew) {
   const shelf = $('pomoShelf');
   const pile = $('pomoPile');
-  if (!shelf || !pile) return;
-  ensurePomoToday();
   const show = isPomodoroTimer(selected());
   shelf.hidden = !show;
   if (!show) { pile.dataset.sig = ''; return; }
@@ -193,7 +139,7 @@ function sendArrivalNotification(t) {
 }
 
 function tick() {
-  const grew = harvestPomodoro();
+  const grew = pomo.harvest(timers);
   notifyArrivals();
   paintTimer(selected().targetMs);
   renderPomoPile(grew);
@@ -263,9 +209,8 @@ $('pomodoroBtn').addEventListener('click', () => {
     sel.title = 'Pomodoro';
     $('title').textContent = 'Pomodoro';
   }
-  const target = Date.now() + 25 * 60000;
-  setTarget(target);
-  armPomodoro(sel.id, target);
+  setTarget(Date.now() + 25 * 60000);
+  pomo.arm(sel);
   renderPomoPile(false);
 });
 
@@ -275,8 +220,7 @@ $('pomoPile').addEventListener('click', (e) => {
   if (!t || t.classList.contains('leaving')) return;
   t.classList.add('leaving');
   setTimeout(() => {
-    if (pomo.count > 0) pomo.count -= 1;
-    savePomo();
+    pomo.remove();
     renderPomoPile(false);
   }, 200);
 });
@@ -392,7 +336,6 @@ async function checkForUpdates(manual) {
 fillPickers();
 scatterDots();
 load();
-loadPomo();
 const initSel = selected();
 $('title').textContent = initSel.title || '';
 writeMsToInputs(initSel.targetMs ?? Date.now());

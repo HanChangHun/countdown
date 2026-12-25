@@ -1,4 +1,5 @@
-// Checks the shared time functions and the timer face without a browser.
+// Checks the shared time functions, the timer face and the Pomodoro pile without a
+// browser.
 // example usage: node --test scripts/timer.test.mjs
 
 import assert from 'node:assert/strict';
@@ -16,11 +17,11 @@ globalThis.document = {
   getElementById: (id) => (page[id] ??= { dataset: {}, querySelector: () => null, querySelectorAll: () => numbers }),
 };
 
-const load = (name) => {
-  const file = new URL(`../app/src/${name}`, import.meta.url);
-  runInThisContext(readFileSync(file, 'utf8'), name);
-};
-load('timer.js');
+// Runs both scripts as the page does. A class stays inside its script, so it is
+// the value of the last line.
+const source = (name) => readFileSync(new URL(`../app/src/${name}`, import.meta.url), 'utf8');
+runInThisContext(source('timer.js'), 'timer.js');
+const PomodoroPile = runInThisContext(`${source('pomodoro.js')}\nPomodoroPile;`, 'pomodoro.js');
 
 const at = (...parts) => new Date(...parts).getTime();   // the month counts from 0
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
@@ -46,4 +47,41 @@ test('durations start at their first unit that is not zero', () => {
   assert.deepEqual([59, 61, 3600, 2 * 86400 + 5].map((s) => fmtDuration(s, 3)), ['59s', '1m 01s', '1h 0m 00s', '2d 0h 0m']);
   assert.deepEqual([59, 61, 3600, 2 * 86400 + 5].map((s) => fmtDuration(s, 2)), ['59s', '1m 01s', '1h 0m', '2d 0h']);
   assert.deepEqual(splitSeconds(12059 * 86400 + 3661), [12059, 1, 1, 1]);
+});
+
+const memory = (saved = null) => ({ get: () => saved, set(_, value) { saved = value; } });
+const session = (target) => ({ id: 'a', title: 'Pomodoro', targetMs: target });
+
+test('a finished session joins the pile once, and a new day starts an empty pile', () => {
+  let now = at(2026, 11, 25, 10);
+  const storage = memory();
+  const pile = new PomodoroPile(storage, () => now);
+  const timer = session(now + 25 * MIN);
+  pile.arm(timer);
+  assert.equal(pile.harvest([timer]), false);
+  now = timer.targetMs + 5;
+  assert.equal(pile.harvest([timer]), true);
+  assert.equal(pile.harvest([timer]), false);
+  assert.equal(new PomodoroPile(storage, () => now).count, 1);
+  now = at(2026, 11, 26, 0, 0, 1);
+  pile.harvest([timer]);
+  assert.equal(pile.count, 0);
+});
+
+test('a session is dropped when its timer gets another target or name, or is removed', () => {
+  const now = at(2026, 11, 25, 10);
+  const timer = session(now - 1);
+  for (const timers of [[{ ...timer, targetMs: now + HOUR }], [{ ...timer, title: 'Lunch' }], []]) {
+    const pile = new PomodoroPile(memory({ date: '2026-12-25', count: 2, armId: 'a', armTarget: timer.targetMs }), () => now);
+    assert.equal(pile.harvest(timers), false);
+    assert.equal(pile.harvest([timer]), false);
+    assert.equal(pile.count, 2);
+  }
+});
+
+test('a pile that cannot be read starts empty', () => {
+  for (const saved of [null, [], 5, { date: 1, count: 'x', armId: {}, armTarget: '9' }]) {
+    const { count, armId, armTarget } = new PomodoroPile(memory(saved), () => at(2026, 11, 25));
+    assert.deepEqual([count, armId, armTarget], [0, null, null]);
+  }
 });
