@@ -1,20 +1,13 @@
 const STORAGE_KEY = 'ch-countdown:v2';
 const LEGACY_KEY = 'ch-countdown:v1';
-const DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MINUTE_STEP = 5;
 
 // timers: [{ id, title, targetMs|null }]
 let timers = [];
 let selectedId = null;
-let timerId = null;
 
 // Daily Pomodoro pile — completed 25-min sessions, counted per calendar day.
 const POMO_KEY = 'ch-countdown:pomo';
 let pomo = { date: '', count: 0, armId: null, armTarget: null };
-
-const $ = (id) => document.getElementById(id);
-
-function pad(n) { return String(n).padStart(2, '0'); }
 
 function uid() {
   return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -30,157 +23,36 @@ function selected() {
   return timers.find((t) => t.id === selectedId) || null;
 }
 
-// ---------- formatting ----------
-function fmtDateTime(d) {
-  const wd = DAYS_EN[d.getDay()];
-  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} (${wd}) ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function fmtTimeWithSeconds(d) {
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-function isSameDay(a, b) {
-  return a.getFullYear() === b.getFullYear()
-    && a.getMonth() === b.getMonth()
-    && a.getDate() === b.getDate();
-}
-
-function fmtElapsed(ms) {
-  const totalSec = Math.floor(ms / 1000);
-  const d = Math.floor(totalSec / 86400);
-  const h = Math.floor((totalSec % 86400) / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  if (d > 0) return `${d}d ${h}h ${m}m`;
-  if (h > 0) return `${h}h ${m}m ${pad(s)}s`;
-  if (m > 0) return `${m}m ${pad(s)}s`;
-  return `${s}s`;
-}
-
-// Short form for the sidebar list.
-function fmtShort(ms) {
-  const totalSec = Math.floor(ms / 1000);
-  const d = Math.floor(totalSec / 86400);
-  const h = Math.floor((totalSec % 86400) / 3600);
-  const m = Math.floor((totalSec % 3600) / 60);
-  const s = totalSec % 60;
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${pad(s)}s`;
-  return `${s}s`;
-}
-
 function miniRemaining(t) {
   if (t.targetMs == null) return 'not set';
   const diff = t.targetMs - Date.now();
-  return diff <= 0 ? 'started' : fmtShort(diff);
-}
-
-// ---------- date/time controls ----------
-function toDateInputValue(ms) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function readInputsToMs() {
-  const dv = $('dateInput').value;
-  if (!dv) return null;
-  const [y, m, d] = dv.split('-').map(Number);
-  const h = Number($('hourInput').value);
-  const min = Number($('minuteInput').value);
-  const s = Number($('secondInput').value);
-  const t = new Date(y, m - 1, d, h, min, s, 0).getTime();
-  return Number.isFinite(t) ? t : null;
-}
-
-function writeMsToInputs(ms) {
-  const d = new Date(ms);
-  $('dateInput').value = toDateInputValue(ms);
-  $('hourInput').value = String(d.getHours());
-  setMinuteValue(d.getMinutes());
-  $('secondInput').value = String(d.getSeconds());
-}
-
-// Select the given minute, injecting a one-off <option> when the target is off
-// the 5-minute grid so the control always reflects the real target.
-function setMinuteValue(min) {
-  const sel = $('minuteInput');
-  const prevExtra = sel.querySelector('option[data-extra]');
-  if (prevExtra) prevExtra.remove();
-  if (min % MINUTE_STEP !== 0) {
-    const opt = document.createElement('option');
-    opt.value = String(min);
-    opt.textContent = pad(min);
-    opt.dataset.extra = '1';
-    const after = [...sel.options].find((o) => Number(o.value) > min);
-    sel.insertBefore(opt, after || null);
-  }
-  sel.value = String(min);
-}
-
-function populateSelectOptions() {
-  const hourSel = $('hourInput');
-  for (let h = 0; h < 24; h++) {
-    const opt = document.createElement('option');
-    opt.value = String(h);
-    opt.textContent = pad(h);
-    hourSel.appendChild(opt);
-  }
-  const minSel = $('minuteInput');
-  for (let m = 0; m < 60; m += MINUTE_STEP) {
-    const opt = document.createElement('option');
-    opt.value = String(m);
-    opt.textContent = pad(m);
-    minSel.appendChild(opt);
-  }
-  const secSel = $('secondInput');
-  for (let s = 0; s < 60; s++) {
-    const opt = document.createElement('option');
-    opt.value = String(s);
-    opt.textContent = pad(s);
-    secSel.appendChild(opt);
-  }
+  return diff <= 0 ? 'started' : fmtDuration(Math.floor(diff / 1000), 2);
 }
 
 // ---------- persistence ----------
-function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ timers, selectedId }));
-  } catch (e) { /* ignore */ }
-}
+function save() { store.set(STORAGE_KEY, { timers, selectedId }); }
 
 function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const s = JSON.parse(raw);
-      if (Array.isArray(s.timers)) {
-        timers = s.timers
-          .filter((t) => t && typeof t.id === 'string')
-          .map((t) => ({
-            id: t.id,
-            title: typeof t.title === 'string' ? t.title : '',
-            targetMs: Number.isFinite(t.targetMs) ? t.targetMs : null,
-          }));
-        selectedId = s.selectedId;
-      }
-    }
-  } catch (e) { /* ignore */ }
+  const s = store.get(STORAGE_KEY);
+  if (Array.isArray(s?.timers)) {
+    timers = s.timers
+      .filter((t) => t && typeof t.id === 'string')
+      .map((t) => ({
+        id: t.id,
+        title: typeof t.title === 'string' ? t.title : '',
+        targetMs: Number.isFinite(t.targetMs) ? t.targetMs : null,
+      }));
+    selectedId = s.selectedId;
+  }
 
   // Migrate the old single-timer state.
-  if (!timers.length) {
-    try {
-      const raw = localStorage.getItem(LEGACY_KEY);
-      if (raw) {
-        const s = JSON.parse(raw);
-        timers = [{
-          id: uid(),
-          title: typeof s.title === 'string' ? s.title : 'Meeting',
-          targetMs: Number.isFinite(s.target) ? s.target : null,
-        }];
-      }
-    } catch (e) { /* ignore */ }
+  const old = timers.length ? null : store.get(LEGACY_KEY);
+  if (old) {
+    timers = [{
+      id: uid(),
+      title: typeof old.title === 'string' ? old.title : 'Meeting',
+      targetMs: Number.isFinite(old.target) ? old.target : null,
+    }];
   }
 
   if (!timers.length) timers = [{ id: uid(), title: 'Meeting', targetMs: null }];
@@ -188,34 +60,24 @@ function load() {
 }
 
 // ---------- daily Pomodoro pile ----------
-function todayStr() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 function loadPomo() {
-  try {
-    const raw = localStorage.getItem(POMO_KEY);
-    if (raw) {
-      const s = JSON.parse(raw);
-      pomo = {
-        date: typeof s.date === 'string' ? s.date : '',
-        count: Number.isFinite(s.count) ? s.count : 0,
-        armId: typeof s.armId === 'string' ? s.armId : null,
-        armTarget: Number.isFinite(s.armTarget) ? s.armTarget : null,
-      };
-    }
-  } catch (e) { /* ignore */ }
+  const s = store.get(POMO_KEY);
+  if (s) {
+    pomo = {
+      date: typeof s.date === 'string' ? s.date : '',
+      count: Number.isFinite(s.count) ? s.count : 0,
+      armId: typeof s.armId === 'string' ? s.armId : null,
+      armTarget: Number.isFinite(s.armTarget) ? s.armTarget : null,
+    };
+  }
   ensurePomoToday();
 }
 
-function savePomo() {
-  try { localStorage.setItem(POMO_KEY, JSON.stringify(pomo)); } catch (e) { /* ignore */ }
-}
+function savePomo() { store.set(POMO_KEY, pomo); }
 
 // Roll the pile over at midnight: a new calendar day starts the count fresh.
 function ensurePomoToday() {
-  const t = todayStr();
+  const t = isoDate(Date.now());
   if (pomo.date !== t) { pomo.date = t; pomo.count = 0; savePomo(); }
 }
 
@@ -277,87 +139,6 @@ function renderPomoPile(justGrew) {
   pile.innerHTML = html;
 }
 
-// ---------- main view ----------
-const ACTIVE_HTML = `
-  <div class="unit"><div class="number" id="days">--</div><div class="label">Days</div></div>
-  <div class="unit"><div class="number" id="hours">--</div><div class="label">Hours</div></div>
-  <div class="unit"><div class="number" id="minutes">--</div><div class="label">Min</div></div>
-  <div class="unit"><div class="number" id="seconds">--</div><div class="label">Sec</div></div>`;
-
-const ELAPSED_HTML = `
-  <div class="elapsed">
-    <div class="number" id="elapsedNumber">--</div>
-    <div class="label" id="elapsedLabel">Started ago</div>
-  </div>`;
-
-const UNSET_HTML = `
-  <div class="unset-prompt">
-    <div>Pick a target below to start</div>
-  </div>`;
-
-const STATE_HTML = { active: ACTIVE_HTML, expired: ELAPSED_HTML, unset: UNSET_HTML };
-
-function setCountdownState(state) {
-  const cd = $('countdown');
-  if (cd.dataset.state === state) return;
-  cd.dataset.state = state;
-  cd.innerHTML = STATE_HTML[state];
-}
-
-const BADGE_TEXT = { upcoming: 'UPCOMING', started: 'STARTED', unset: 'NOT SET' };
-
-function setBadgeState(state) {
-  const b = $('badge');
-  if (b.dataset.state === state) return;
-  b.dataset.state = state;
-  b.textContent = BADGE_TEXT[state];
-}
-
-function updateMeta(ms) {
-  const now = new Date();
-  if (ms == null) {
-    $('metaTarget').textContent = 'Not set';
-    $('metaNow').textContent = `${fmtDateTime(now)}:${pad(now.getSeconds())}`;
-    return;
-  }
-  const target = new Date(ms);
-  const tSec = target.getSeconds();
-  $('metaTarget').textContent = fmtDateTime(target) + (tSec ? `:${pad(tSec)}` : '');
-  $('metaNow').textContent = isSameDay(target, now)
-    ? fmtTimeWithSeconds(now)
-    : `${fmtDateTime(now)}:${pad(now.getSeconds())}`;
-}
-
-// Render the selected timer in the main area. Does NOT touch the title element
-// (so editing isn't disrupted) — title is set on select/init.
-function renderMain() {
-  const sel = selected();
-  const ms = sel ? sel.targetMs : null;
-  updateMeta(ms);
-
-  if (ms == null) {
-    setCountdownState('unset');
-    setBadgeState('unset');
-    return;
-  }
-
-  const diff = ms - Date.now();
-  if (diff <= 0) {
-    setCountdownState('expired');
-    setBadgeState('started');
-    $('elapsedNumber').textContent = fmtElapsed(-diff);
-    $('elapsedLabel').textContent = 'Started ago';
-    return;
-  }
-
-  setCountdownState('active');
-  setBadgeState('upcoming');
-  $('days').textContent = pad(Math.floor(diff / 86400000));
-  $('hours').textContent = pad(Math.floor((diff % 86400000) / 3600000));
-  $('minutes').textContent = pad(Math.floor((diff % 3600000) / 60000));
-  $('seconds').textContent = pad(Math.floor((diff % 60000) / 1000));
-}
-
 // ---------- sidebar ----------
 function renderSidebar() {
   $('timerList').innerHTML = timers.map((t) => {
@@ -411,19 +192,12 @@ function sendArrivalNotification(t) {
     .catch(() => { /* ignore */ });
 }
 
-// ---------- loop (1 Hz, always running) ----------
 function tick() {
   const grew = harvestPomodoro();
   notifyArrivals();
-  renderMain();
+  paintTimer(selected().targetMs);
   renderPomoPile(grew);
   updateSidebarTimes();
-  timerId = setTimeout(tick, 1000 - (Date.now() % 1000));
-}
-
-function startLoop() {
-  clearTimeout(timerId);
-  tick();
 }
 
 // ---------- timer actions ----------
@@ -434,21 +208,26 @@ function selectTimer(id) {
   $('title').textContent = sel.title || '';
   writeMsToInputs(sel.targetMs ?? Date.now());
   save();
-  renderMain();
+  paintTimer(sel.targetMs);
   renderSidebar();
   renderPomoPile(false);
 }
 
-function setTargetForSelected(ms) {
-  const sel = selected();
-  if (!sel) return;
-  // Keep full precision so a preset adds its exact delta (e.g. +5 min off "now"
-  // stays a full 5:00 instead of losing the current seconds).
-  sel.targetMs = ms;
-  writeMsToInputs(sel.targetMs);
+// Keep full precision so a preset adds its exact delta (e.g. +5 min off "now"
+// stays a full 5:00 instead of losing the current seconds).
+function setTarget(ms) {
+  selected().targetMs = ms;
+  writeMsToInputs(ms ?? Date.now());
   save();
-  renderMain();
+  paintTimer(ms);
   renderSidebar();
+}
+
+function setTitle(text) {
+  selected().title = text;
+  save();
+  renderSidebar();
+  renderPomoPile(false);   // typing "Pomodoro" reveals the pile; editing it away hides it
 }
 
 function addTimer() {
@@ -467,54 +246,13 @@ function deleteTimer(id) {
   $('title').textContent = sel.title || '';
   writeMsToInputs(sel.targetMs ?? Date.now());
   save();
-  renderMain();
+  paintTimer(sel.targetMs);
   renderSidebar();
   renderPomoPile(false);
 }
 
 // ---------- event wiring ----------
-$('setBtn').addEventListener('click', () => {
-  const ms = readInputsToMs();
-  if (ms == null) return;
-  const sel = selected();
-  // Pressing Set without changing the controls (same second as the current
-  // target) keeps the exact existing target, so sub-second precision from a
-  // preset isn't silently dropped.
-  if (sel && sel.targetMs != null
-      && Math.floor(sel.targetMs / 1000) === Math.floor(ms / 1000)) {
-    return;
-  }
-  setTargetForSelected(ms);
-});
-
-$('resetBtn').addEventListener('click', () => {
-  const sel = selected();
-  if (!sel) return;
-  sel.targetMs = null;       // title is intentionally preserved
-  writeMsToInputs(Date.now());
-  save();
-  renderMain();
-  renderSidebar();
-});
-
-$('title').addEventListener('input', () => {
-  const sel = selected();
-  if (!sel) return;
-  if (!$('title').textContent.trim()) $('title').textContent = '';
-  sel.title = $('title').textContent.trim();
-  for (const li of $('timerList').children) {
-    if (li.dataset.id === sel.id) {
-      li.querySelector('.ti-title').textContent = sel.title || 'Untitled';
-      break;
-    }
-  }
-  save();
-  renderPomoPile(false);   // typing "Pomodoro" reveals the pile; editing it away hides it
-});
-$('title').addEventListener('blur', save);
-$('title').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); }
-});
+connectControls(() => selected().targetMs, setTarget, setTitle);
 
 $('pomodoroBtn').addEventListener('click', () => {
   const sel = selected();
@@ -526,7 +264,7 @@ $('pomodoroBtn').addEventListener('click', () => {
     $('title').textContent = 'Pomodoro';
   }
   const target = Date.now() + 25 * 60000;
-  setTargetForSelected(target);
+  setTarget(target);
   armPomodoro(sel.id, target);
   renderPomoPile(false);
 });
@@ -541,15 +279,6 @@ $('pomoPile').addEventListener('click', (e) => {
     savePomo();
     renderPomoPile(false);
   }, 200);
-});
-
-document.querySelectorAll('[data-preset]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const sel = selected();
-    if (!sel) return;
-    const base = sel.targetMs ?? Date.now();
-    setTargetForSelected(base + Number(btn.dataset.preset) * 60000);
-  });
 });
 
 $('addTimer').addEventListener('click', addTimer);
@@ -568,7 +297,7 @@ function setSidebar(open) {
   const btn = $('sidebarToggle');
   btn.textContent = open ? '✕' : '☰';
   btn.title = open ? 'Close timer list' : 'Timers';
-  try { localStorage.setItem(SIDEBAR_KEY, open ? '1' : '0'); } catch (e) { /* ignore */ }
+  store.set(SIDEBAR_KEY, open ? 1 : 0);
 }
 $('sidebarToggle').addEventListener('click', () => {
   setSidebar(!document.body.classList.contains('sidebar-open'));
@@ -659,22 +388,9 @@ async function checkForUpdates(manual) {
   window.__TAURI__.event.listen('autostart-changed', (e) => { box.checked = !!e.payload; });
 })();
 
-// ---------- particles ----------
-(function createParticles() {
-  const container = $('particles');
-  for (let i = 0; i < 40; i++) {
-    const p = document.createElement('div');
-    p.className = 'particle';
-    p.style.left = Math.random() * 100 + '%';
-    p.style.animationDuration = (6 + Math.random() * 10) + 's';
-    p.style.animationDelay = -(Math.random() * 16) + 's';
-    p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
-    container.appendChild(p);
-  }
-})();
-
 // ---------- init ----------
-populateSelectOptions();
+fillPickers();
+scatterDots();
 load();
 loadPomo();
 const initSel = selected();
@@ -682,11 +398,9 @@ $('title').textContent = initSel.title || '';
 writeMsToInputs(initSel.targetMs ?? Date.now());
 renderSidebar();
 
-let sbOpen = false;
-try { sbOpen = localStorage.getItem(SIDEBAR_KEY) === '1'; } catch (e) { /* ignore */ }
-setSidebar(sbOpen);
+setSidebar(store.get(SIDEBAR_KEY) === 1);
 
-startLoop();
+everySecond(tick);
 
 // ---- Custom titlebar (frameless Tauri window) -------------------------
 (() => {
@@ -708,10 +422,8 @@ startLoop();
     pinBtn.setAttribute('aria-pressed', String(on));
     pinBtn.title = on ? 'Unpin from top' : 'Keep on top';
     appWindow.setAlwaysOnTop(on);
-    try { localStorage.setItem(PIN_KEY, on ? '1' : '0'); } catch (e) { /* ignore */ }
+    store.set(PIN_KEY, on ? 1 : 0);
   }
   pinBtn.addEventListener('click', () => applyPin(!pinBtn.classList.contains('on')));
-  let pinned = false;
-  try { pinned = localStorage.getItem(PIN_KEY) === '1'; } catch (e) { /* ignore */ }
-  if (pinned) applyPin(true);
+  if (store.get(PIN_KEY) === 1) applyPin(true);
 })();

@@ -1,0 +1,165 @@
+// Time functions, controls and timer face, shared by the desktop app (main.js) and
+// the web page (../../index.html). A plain script: modules do not load from file://.
+// example usage: paintTimer(Date.now() + 90000)   // null shows the "not set" state
+
+const DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MINUTE_STEP = 5;
+
+const $ = (id) => document.getElementById(id);
+
+// localStorage can be blocked, full or hold broken JSON. The page then runs without it.
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } },
+};
+
+// ---------- time ----------
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function splitSeconds(total) {
+  return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
+}
+
+// The largest units of a duration, from the first that is not zero: 3 gives
+// "2d 0h 5m", 2 gives "2d 0h".
+function fmtDuration(total, units) {
+  const [d, h, m, s] = splitSeconds(total);
+  const parts = [`${d}d`, `${h}h`, `${m}m`, `${total < 60 ? s : pad(s)}s`];
+  const first = [d, h, m, 1].findIndex((n) => n > 0);
+  return parts.slice(first, first + units).join(' ');
+}
+
+function isoDate(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function fmtDay(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} (${DAYS_EN[d.getDay()]})`;
+}
+
+// Seconds appear when they are not zero, or always.
+function fmtClock(ms, always = false) {
+  const d = new Date(ms);
+  const s = d.getSeconds();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}${s || always ? `:${pad(s)}` : ''}`;
+}
+
+// ---------- controls ----------
+function fillPickers() {
+  const fill = (id, end, step) => {
+    for (let n = 0; n < end; n += step) $(id)?.append(new Option(pad(n), n));
+  };
+  fill('hourInput', 24, 1);
+  fill('minuteInput', 60, MINUTE_STEP);
+  fill('secondInput', 60, 1);   // the web page has none
+}
+
+function writeMsToInputs(ms) {
+  const d = new Date(ms);
+  $('dateInput').value = isoDate(ms);
+  $('hourInput').value = d.getHours();
+  setMinuteValue(d.getMinutes());
+  if ($('secondInput')) $('secondInput').value = d.getSeconds();
+}
+
+// Select the given minute, injecting a one-off <option> when the target is off
+// the 5-minute grid so the control always reflects the real target.
+function setMinuteValue(min) {
+  const sel = $('minuteInput');
+  sel.querySelector('option[data-extra]')?.remove();
+  if (min % MINUTE_STEP !== 0) {
+    const opt = new Option(pad(min), min);
+    opt.dataset.extra = '1';
+    sel.insertBefore(opt, [...sel.options].find((o) => Number(o.value) > min) ?? null);
+  }
+  sel.value = min;
+}
+
+// The picked time, or null when there is no date or the pickers still show the
+// current target. Set then keeps the part of it that they cannot show.
+function pickedMs(current) {
+  if (!$('dateInput').value) return null;
+  const [y, m, d] = $('dateInput').value.split('-').map(Number);
+  const ms = new Date(y, m - 1, d, $('hourInput').value, $('minuteInput').value, $('secondInput')?.value ?? 0).getTime();
+  const step = $('secondInput') ? 1000 : 60000;
+  const unchanged = current != null && Math.floor(current / step) === Math.floor(ms / step);
+  return unchanged || !Number.isFinite(ms) ? null : ms;
+}
+
+// Connect the buttons and the title to the state of the page. setTitle gets the
+// trimmed text on every keystroke.
+function connectControls(getTarget, setTarget, setTitle) {
+  $('setBtn').addEventListener('click', () => {
+    const ms = pickedMs(getTarget());
+    if (ms != null) setTarget(ms);
+  });
+  $('resetBtn').addEventListener('click', () => setTarget(null));   // the title stays
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setTarget((getTarget() ?? Date.now()) + Number(btn.dataset.preset) * 60000);
+    });
+  });
+  $('title').addEventListener('input', () => {
+    const text = $('title').textContent.trim();
+    if (!text) $('title').textContent = '';   // only an empty title shows the placeholder
+    setTitle(text);
+  });
+  $('title').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); }
+  });
+}
+
+// ---------- timer face ----------
+const STATES = {
+  unset: { badge: 'NOT SET', html: '<div class="unset-prompt">Pick a target below to start</div>' },
+  upcoming: {
+    badge: 'UPCOMING',
+    html: ['Days', 'Hours', 'Min', 'Sec']
+      .map((label) => `<div class="unit"><div class="number"></div><div class="label">${label}</div></div>`).join(''),
+  },
+  started: { badge: 'STARTED', html: '<div class="elapsed"><div class="number"></div><div class="label">Started ago</div></div>' },
+};
+
+function showState(name) {
+  const face = $('countdown');
+  if (face.dataset.state === name) return;
+  face.dataset.state = $('badge').dataset.state = name;
+  face.innerHTML = STATES[name].html;
+  $('badge').textContent = STATES[name].badge;
+}
+
+// Does not touch the title, so typing is never disturbed.
+function paintTimer(target, now = Date.now()) {
+  const today = target != null && isoDate(target) === isoDate(now);
+  $('metaTarget').textContent = target == null ? 'Not set' : `${fmtDay(target)} ${fmtClock(target)}`;
+  $('metaNow').textContent = (today ? '' : `${fmtDay(now)} `) + fmtClock(now, true);
+
+  if (target == null) { showState('unset'); return; }
+  const left = target - now;
+  showState(left > 0 ? 'upcoming' : 'started');
+  const texts = left > 0
+    ? splitSeconds(Math.floor(left / 1000)).map(pad)
+    : [fmtDuration(Math.floor(-left / 1000), 3)];
+  $('countdown').querySelectorAll('.number').forEach((el, i) => { el.textContent = texts[i]; });
+}
+
+// Call fn now and right after every full second, even if one call fails.
+function everySecond(fn) {
+  setTimeout(everySecond, 1000 - (Date.now() % 1000), fn);
+  fn();
+}
+
+// ---------- background ----------
+function scatterDots() {
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (6 + Math.random() * 10) + 's';
+    p.style.animationDelay = -(Math.random() * 16) + 's';
+    p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
+    $('particles').append(p);
+  }
+}
