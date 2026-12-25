@@ -43,6 +43,8 @@ The plain address opens the last countdown you set in this browser (`localStorag
 
 [Download the Windows installer](https://github.com/HanChangHun/countdown/releases/latest) and open **Countdown**. Click the title to name your event, choose a date and time, then click **Set**.
 
+It needs Windows 10 or later. The installer is not code-signed, so Windows SmartScreen warns about an unknown publisher: choose **More info**, then **Run anyway**.
+
 Drag the bottom edge up to enter **glance mode**. Click **−5 min** to move the target earlier or **+5 min** to move it later. Drag the edge back down to edit the date and time.
 
 - **Timers.** Open the list with ☰ to add, select or remove timers.
