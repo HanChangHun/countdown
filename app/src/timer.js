@@ -35,6 +35,13 @@ function fmtDuration(total, units) {
   return parts.slice(first, first + units).join(' ');
 }
 
+// Whole days keep the clock time when daylight saving changes; minutes are exact.
+function addMinutes(ms, minutes) {
+  if (minutes % 1440) return ms + minutes * 60000;
+  const d = new Date(ms);
+  return d.setDate(d.getDate() + minutes / 1440);
+}
+
 function isoDate(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -104,7 +111,7 @@ function connectControls(getTarget, setTarget, setTitle) {
   $('resetBtn').addEventListener('click', () => setTarget(null));   // the title stays
   document.querySelectorAll('[data-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      setTarget((getTarget() ?? Date.now()) + Number(btn.dataset.preset) * 60000);
+      setTarget(addMinutes(getTarget() ?? Date.now(), Number(btn.dataset.preset)));
     });
   });
   $('title').addEventListener('input', () => {

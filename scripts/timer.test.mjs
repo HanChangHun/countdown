@@ -24,7 +24,7 @@ runInThisContext(source('timer.js'), 'timer.js');
 const PomodoroPile = runInThisContext(`${source('pomodoro.js')}\nPomodoroPile;`, 'pomodoro.js');
 
 const at = (...parts) => new Date(...parts).getTime();   // the month counts from 0
-const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const MIN = 60_000, HOUR = 60 * MIN;
 
 // What the page shows: badge, target, now, numbers.
 function face(target, now) {
@@ -54,6 +54,13 @@ test('the count changes by one with every tick, however late the tick comes', ()
 test('+5 min in the middle of a second starts at 5:00', () => {
   const now = at(2026, 11, 25, 10, 7, 13) + 437;
   assert.deepEqual(face(toTarget(now + 5 * MIN), now), ['UPCOMING', '2026.12.25 (Fri) 10:12:13', '10:07:13', '00 00 05 00']);
+});
+
+test('+1 day keeps the clock time when daylight saving changes, minutes stay exact', () => {
+  assert.equal(addMinutes(at(2027, 2, 13, 18), 1440), at(2027, 2, 14, 18));   // 23 hours
+  assert.equal(addMinutes(at(2027, 10, 6, 18), 1440), at(2027, 10, 7, 18));   // 25 hours
+  assert.equal(addMinutes(at(2027, 11, 31, 9), 1440), at(2028, 0, 1, 9));
+  assert.equal(addMinutes(at(2027, 2, 14, 1, 30), 60), at(2027, 2, 14, 1, 30) + HOUR);
 });
 
 test('the pickers of an unset timer move on to the new day, but keep a date picked by hand', () => {
