@@ -668,18 +668,14 @@ button.ghost:hover {
 
 @media (max-width: 600px) {
   .container { max-width: 100%; }
-  html, body { overflow: auto; }
 }
 
 /* Compact mode keeps ±5, Reset and Pomodoro next to the countdown. Only the
    display shrinks/scrolls for long titles; spare height surrounds the group. */
 @media (max-height: 440px) {
-  #sidebarToggle,
-  .sidebar,
   .badge,
   .meta-now,
-  .credit,
-  #checkUpdates { display: none; }
+  .credit { display: none; }
 
   /* from the full controls row, keep Reset + the Pomodoro button */
   .controls > :not(#resetBtn):not(#pomodoroBtn) { display: none; }
@@ -755,7 +751,6 @@ button.ghost:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.25);
   }
-
 }
 
 /* ---- Custom titlebar (frameless Tauri window) ------------------------- */
@@ -838,17 +833,13 @@ body.no-titlebar .update-banner { top: 0; }
   input[type="date"], select, button, .preset-row button { font-size: 10px; }
   .pomodoro { font-size: 14px; }
   .pomo-t { font-size: 14px; }
+  .preset-row button { padding-inline: 0.55rem; }
 }
 
 button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid #c084fc;
   outline-offset: 2px;
 }
-
-@media (max-width: 360px) {
-  .preset-row button { padding-inline: 0.55rem; }
-}
-
 
 /* Keep timer management reachable without enlarging a compact widget. */
 @media (max-height: 440px) {
@@ -860,7 +851,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     white-space: nowrap;
   }
   #sidebarToggle {
-    display: flex;
     z-index: 21;
     top: calc((var(--titlebar-h) - 26px) / 2);
     right: calc(3 * (40px + 0.55rem) + 0.3rem);
@@ -869,11 +859,10 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     border-radius: 6px;
     font-size: 14px;
   }
-  .sidebar { display: flex; padding: 8px 10px; gap: 6px; }
+  .sidebar { padding: 8px 10px; gap: 6px; }
   .sidebar-head { flex-shrink: 0; }
   .timer-list { min-height: 0; overflow: auto; }
   .sidebar .autostart, #checkUpdates { flex-shrink: 0; }
-  #checkUpdates { display: block; }
 }
 
 /* Short widgets (about 150px) keep the timer boxes whole: the Pomodoro footer
