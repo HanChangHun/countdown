@@ -260,6 +260,7 @@ async function checkForUpdates(manual) {
 $('checkUpdates').hidden = !tauri.updater;   // plain browser: no updater
 if (tauri.updater) {
   $('checkUpdates').addEventListener('click', () => checkForUpdates(true));
+  $('updateDismiss').addEventListener('click', () => { $('updateBanner').hidden = true; });
   checkForUpdates(false);   // silent check on startup
   // The widget tends to stay open for days — re-check daily so updates land.
   setInterval(() => checkForUpdates(false), 24 * 60 * 60 * 1000);
