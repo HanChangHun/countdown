@@ -72,7 +72,7 @@ npm run tauri dev      # run locally
 npm run tauri build    # release build
 ```
 
-Requires **Rust 1.77+** (MSVC toolchain), **Node 20+**, and **Visual Studio Build Tools** with the *Desktop development with C++* workload. WebView2 ships with Windows 10/11.
+Requires **Rust 1.89+** (MSVC toolchain), **Node 20+**, and **Visual Studio Build Tools** with the *Desktop development with C++* workload. WebView2 ships with Windows 10/11.
 
 Outputs:
 

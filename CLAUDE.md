@@ -41,7 +41,7 @@ npm run tauri dev      # run the desktop app locally
 npm run tauri build    # release build -> src-tauri/target/release/
 ```
 
-Requires Rust 1.77+ (MSVC toolchain), Node 20+, and Visual Studio Build Tools with the **Desktop development with C++** workload. WebView2 ships with Windows 10/11. There is no frontend build — edit `app/src/*` directly.
+Requires Rust 1.89+ (MSVC toolchain), Node 20+, and Visual Studio Build Tools with the **Desktop development with C++** workload. WebView2 ships with Windows 10/11. There is no frontend build — edit `app/src/*` directly.
 
 The app is single-instance and dev/release builds share the same identifier, so quit the installed copy before `npm run tauri dev`, or the dev build will just focus it and exit. Window size/position persist in `%APPDATA%\io.github.hanchanghun.countdown\.window-state.json`; delete that file to reset.
 
