@@ -197,14 +197,15 @@ function everySecond(fn) {
 }
 
 // ---------- background ----------
+// The dots stand still. Moving ones made the GPU process draw the window 60 times a
+// second, even while it was hidden in the tray.
 function scatterDots() {
   for (let i = 0; i < 40; i++) {
     const p = document.createElement('div');
     p.className = 'particle';
     p.style.left = Math.random() * 100 + '%';
-    p.style.animationDuration = (6 + Math.random() * 10) + 's';
-    p.style.animationDelay = -(Math.random() * 16) + 's';
-    p.style.width = p.style.height = (2 + Math.random() * 3) + 'px';
+    p.style.top = Math.random() * 100 + '%';
+    p.style.width = p.style.height = (1 + Math.random() * 2) + 'px';
     $('particles').append(p);
   }
 }
