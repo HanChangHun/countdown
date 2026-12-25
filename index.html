@@ -477,14 +477,13 @@
         const t = parseIsoLocal(qAt);
         if (Number.isFinite(t)) targetMs = t;
       } else if (qTarget) {
-        const t = Number(qTarget);
-        if (Number.isFinite(t)) targetMs = t;
+        targetMs = toTarget(Number(qTarget));
       }
       if (qTitle) $('title').textContent = qTitle;
 
       if (targetMs == null) {
         const s = store.get(STORAGE_KEY);
-        if (Number.isFinite(s?.target)) targetMs = s.target;
+        targetMs = toTarget(s?.target);
         if (s?.title) $('title').textContent = s.title;
       }
     }
@@ -494,7 +493,7 @@
       paintTimer(targetMs);
     }
 
-    function setTarget(ms) { targetMs = ms; save(); show(); }
+    function setTarget(ms) { targetMs = toTarget(ms); save(); show(); }
 
     fillPickers();
     scatterDots();

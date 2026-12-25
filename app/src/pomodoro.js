@@ -13,7 +13,7 @@ class PomodoroPile {
     this.date = typeof s?.date === 'string' ? s.date : '';
     this.count = Number.isFinite(s?.count) ? s.count : 0;
     this.armId = typeof s?.armId === 'string' ? s.armId : null;
-    this.armTarget = Number.isFinite(s?.armTarget) ? s.armTarget : null;
+    this.armTarget = toTarget(s?.armTarget);
     this.rollOver();
   }
 

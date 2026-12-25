@@ -33,15 +33,12 @@ function load() {
     timers = s.timers.filter((t) => typeof t?.id === 'string').map((t) => ({
       id: t.id,
       title: typeof t.title === 'string' ? t.title : '',
-      targetMs: Number.isFinite(t.targetMs) ? t.targetMs : null,
+      targetMs: toTarget(t.targetMs),
     }));
   }
   if (!timers.length) {
     const old = store.get(LEGACY_KEY);
-    timers = [newTimer(
-      typeof old?.title === 'string' ? old.title : 'Meeting',
-      Number.isFinite(old?.target) ? old.target : null,
-    )];
+    timers = [newTimer(typeof old?.title === 'string' ? old.title : 'Meeting', toTarget(old?.target))];
   }
   selectedId = (timers.find((t) => t.id === s?.selectedId) ?? timers[0]).id;
 }
@@ -78,8 +75,8 @@ function renderPomoPile(justGrew = false) {
 // ---------- sidebar ----------
 function miniRemaining(t) {
   if (t.targetMs == null) return 'not set';
-  const left = t.targetMs - Date.now();
-  return left > 0 ? fmtDuration(Math.floor(left / 1000), 2) : 'started';
+  const left = secondsUntil(t.targetMs, Date.now());
+  return left > 0 ? fmtDuration(left, 2) : 'started';
 }
 
 function renderSidebar() {
@@ -151,9 +148,7 @@ function show() {
 
 function selectTimer(id) { selectedId = id; saveAndShow(); }
 
-// Keep full precision so a preset adds its exact delta (e.g. +5 min off "now"
-// stays a full 5:00 instead of losing the current seconds).
-function setTarget(ms) { selected().targetMs = ms; saveAndShow(); }
+function setTarget(ms) { selected().targetMs = toTarget(ms); saveAndShow(); }
 
 // Without show(): the title and the pickers can be in the middle of an edit.
 function setTitle(text) {

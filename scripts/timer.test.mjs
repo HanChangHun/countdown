@@ -43,6 +43,19 @@ test('the face of a timer that is not set, ahead or past', () => {
   assert.deepEqual(face(now - HOUR - 5000, now), ['STARTED', '2026.12.25 (Fri) 09:07:08', '10:07:13', '1h 0m 05s']);
 });
 
+test('the count changes by one with every tick, however late the tick comes', () => {
+  const late = [0, 7, 0, 15, 1, 0];
+  const noon = toTarget(at(2026, 11, 25, 12) + 437);
+  const shown = (start) => late.map((ms, i) => face(noon, start + i * 1000 + ms).at(-1));
+  assert.deepEqual(shown(noon - 9000), ['09', '08', '07', '06', '05', '04'].map((s) => `00 00 00 ${s}`));
+  assert.deepEqual(shown(noon), ['0s', '1s', '2s', '3s', '4s', '5s']);
+});
+
+test('+5 min in the middle of a second starts at 5:00', () => {
+  const now = at(2026, 11, 25, 10, 7, 13) + 437;
+  assert.deepEqual(face(toTarget(now + 5 * MIN), now), ['UPCOMING', '2026.12.25 (Fri) 10:12:13', '10:07:13', '00 00 05 00']);
+});
+
 test('durations start at their first unit that is not zero', () => {
   assert.deepEqual([59, 61, 3600, 2 * 86400 + 5].map((s) => fmtDuration(s, 3)), ['59s', '1m 01s', '1h 0m 00s', '2d 0h 0m']);
   assert.deepEqual([59, 61, 3600, 2 * 86400 + 5].map((s) => fmtDuration(s, 2)), ['59s', '1m 01s', '1h 0m', '2d 0h']);
@@ -77,6 +90,13 @@ test('a session is dropped when its timer gets another target or name, or is rem
     assert.equal(pile.harvest([timer]), false);
     assert.equal(pile.count, 2);
   }
+});
+
+test('a session that was stored with milliseconds still counts', () => {
+  const end = at(2026, 11, 25, 10) + 437;   // up to version 0.2.10
+  const pile = new PomodoroPile(memory({ date: '2026-12-25', count: 2, armId: 'a', armTarget: end }), () => end);
+  assert.equal(pile.harvest([session(toTarget(end))]), true);
+  assert.equal(pile.count, 3);
 });
 
 test('a pile that cannot be read starts empty', () => {

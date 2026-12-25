@@ -20,6 +20,12 @@ function splitSeconds(total) {
   return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
 }
 
+// Targets are whole seconds. With the ticks right after each full second the count
+// then never stalls or skips, and Now plus the countdown gives the target.
+function toTarget(ms) { return Number.isFinite(ms) ? Math.floor(ms / 1000) * 1000 : null; }
+
+function secondsUntil(target, now) { return Math.ceil((target - now) / 1000); }
+
 // The largest units of a duration, from the first that is not zero: 3 gives
 // "2d 0h 5m", 2 gives "2d 0h".
 function fmtDuration(total, units) {
@@ -140,7 +146,7 @@ function paintTimer(target, now = Date.now()) {
   const left = target - now;
   showState(left > 0 ? 'upcoming' : 'started');
   const texts = left > 0
-    ? splitSeconds(Math.floor(left / 1000)).map(pad)
+    ? splitSeconds(secondsUntil(target, now)).map(pad)
     : [fmtDuration(Math.floor(-left / 1000), 3)];
   $('countdown').querySelectorAll('.number').forEach((el, i) => { el.textContent = texts[i]; });
 }
