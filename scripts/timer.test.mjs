@@ -153,7 +153,7 @@ test('a session that ended yesterday while the app was closed does not count for
 
 test('a session is dropped when its timer gets another target or name, or is removed', () => {
   const now = at(2026, 11, 25, 10);
-  const timer = session(now - 1);
+  const timer = session(now - 1000);
   for (const timers of [[{ ...timer, targetMs: now + HOUR }], [{ ...timer, title: 'Lunch' }], []]) {
     const pile = new PomodoroPile(memory({ date: '2026-12-25', count: 2, armId: 'a', armTarget: timer.targetMs }), () => now);
     assert.equal(pile.harvest(timers), false);
