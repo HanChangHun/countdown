@@ -47,7 +47,9 @@ function addMinutes(ms, minutes) {
 
 function isoDate(ms) {
   const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const year = d.getFullYear();
+  const y = year > 0 ? String(year).padStart(4, '0') : year;
+  return `${y}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function fmtDay(ms) {
@@ -68,19 +70,23 @@ function fmtIsoLocal(ms) { return `${isoDate(ms)}T${fmtClock(ms)}`; }
 function parseIsoLocal(text) {
   const parts = /^(\d{4,6}-\d\d-\d\d)T(\d\d):([0-5]\d)(?::([0-5]\d))?$/.exec(text);
   if (!parts) return null;
-  const [, day, h, min, s = 0] = parts;
+  const [, day, h, min, s = '00'] = parts;
   const [y, m, d] = day.split('-');
-  const ms = new Date(y, m - 1, d, h, min, s).getTime();
-  return isoDate(ms) === day ? ms : null;   // Date makes 2 March out of 30 February
+  if (Number(y) === 0) return null;
+  // The multi-argument Date constructor treats years 0–99 as 1900–1999.
+  const date = new Date(0);
+  date.setFullYear(y, m - 1, d);
+  const ms = date.setHours(h, min, s, 0);
+  // Date normalizes both impossible days and times skipped by daylight saving.
+  return isoDate(ms) === day && fmtClock(ms, true) === `${h}:${min}:${s}` ? ms : null;
 }
 
-// The countdown of a shared link, or null for a visit without one. A link with only
-// the default title counts as none: the web page writes it on a first visit, and a
-// bookmark made then has to open the stored countdown.
-function parseLink(search, defaultTitle) {
+// A bookmark of just the default or saved title opens the stored countdown.
+// A supplied target belongs to the link, even when it fails to parse.
+function parseLink(search, defaultTitle, savedTitle) {
   const query = new URLSearchParams(search);
   const [at, t, title] = ['at', 't', 'title'].map((key) => query.get(key));
-  if (!at && !t && (!title || title === defaultTitle)) return null;
+  if (at == null && t == null && (!title || title === defaultTitle || title === savedTitle)) return null;
   return { target: at ? parseIsoLocal(at) : toTarget(Number(t || NaN)), title };
 }
 
@@ -115,13 +121,14 @@ function setMinuteValue(min) {
   sel.value = min;
 }
 
-// The picked time, or null without a date. The web page has no seconds picker:
-// there, an unchanged minute keeps the seconds of the current target.
+// Keep an unchanged target, including the web page's hidden seconds and the
+// exact occurrence of a repeated hour when daylight saving ends.
 function pickedMs(current) {
-  const [h, m, s] = ['hourInput', 'minuteInput', 'secondInput'].map((id) => pad($(id)?.value ?? 0));
-  const ms = parseIsoLocal(`${$('dateInput').value}T${h}:${m}:${s}`);
-  const sameMinute = current != null && Math.floor(current / 60000) === Math.floor(ms / 60000);
-  return sameMinute && !$('secondInput') ? current : ms;
+  const day = $('dateInput').value;
+  const clock = ['hourInput', 'minuteInput', 'secondInput'].map($).filter(Boolean)
+    .map((input) => pad(input.value)).join(':');
+  if (current != null && isoDate(current) === day && fmtClock(current, true).startsWith(clock)) return current;
+  return parseIsoLocal(`${day}T${clock}`);
 }
 
 // Connect the buttons and the title to the state of the page. setTitle gets the

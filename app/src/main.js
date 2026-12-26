@@ -41,6 +41,8 @@ function load() {
     timers = [newTimer(typeof old?.title === 'string' ? old.title : 'Meeting', toTarget(old?.target))];
   }
   selectedId = (timers.find((t) => t.id === s?.selectedId) ?? timers[0]).id;
+  const now = Date.now();
+  for (const timer of timers) watchArrival(timer, now);
 }
 
 // ---------- daily Pomodoro pile ----------
@@ -73,47 +75,48 @@ function renderPomoPile(justGrew = false) {
 }
 
 // ---------- sidebar ----------
-function miniRemaining(t) {
+function miniRemaining(t, now) {
   if (t.targetMs == null) return 'not set';
-  const left = secondsUntil(t.targetMs, Date.now());
+  const left = secondsUntil(t.targetMs, now);
   return left > 0 ? fmtDuration(left, 2) : 'started';
 }
 
-function renderSidebar() {
+function renderSidebar(now = Date.now()) {
   $('timerList').innerHTML = timers.map((t) => `
     <li class="timer-item${t.id === selectedId ? ' active' : ''}" data-id="${escapeHtml(t.id)}">
       <span class="ti-title">${escapeHtml(t.title || 'Untitled')}</span>
       <span class="ti-rem"></span>
       <button class="ti-del" type="button" title="Remove" aria-label="Remove timer">×</button>
     </li>`).join('');
-  updateSidebarTimes();
+  updateSidebarTimes(now);
 }
 
-function updateSidebarTimes() {
+function updateSidebarTimes(now) {
   timers.forEach((t, i) => {
     const li = $('timerList').children[i];
-    const text = miniRemaining(t);
+    const text = miniRemaining(t, now);
     li.querySelector('.ti-rem').textContent = text;
     li.classList.toggle('expired', text === 'started');
   });
 }
 
 // ---------- arrival notification (desktop / Tauri only) ----------
-// Notify once when a timer's target passes while the app is running. Only
-// targets first observed in the future can fire, so timers that are already
-// expired at launch (or set directly into the past) stay silent.
-let pendingArrivals = new Set();
+// Arm on load and on Set, even if the target will pass before the next tick.
+// A reset or a target already in the past stays silent. Removed timers can go
+// out of scope without leaving an entry behind.
+const pendingArrivals = new WeakSet();
 
-function notifyArrivals() {
-  const next = new Set();
-  const now = Date.now();
-  for (const t of timers) {
-    if (t.targetMs == null) continue;
-    const key = `${t.id}:${t.targetMs}`;
-    if (t.targetMs > now) next.add(key);
-    else if (pendingArrivals.has(key)) sendArrivalNotification(t);
+function watchArrival(timer, now) {
+  if (timer.targetMs != null && timer.targetMs > now) pendingArrivals.add(timer);
+  else pendingArrivals.delete(timer);
+}
+
+function notifyArrivals(now) {
+  for (const timer of timers) {
+    if (timer.targetMs != null && timer.targetMs <= now && pendingArrivals.delete(timer)) {
+      sendArrivalNotification(timer);
+    }
   }
-  pendingArrivals = next;
 }
 
 async function sendArrivalNotification(t) {
@@ -126,11 +129,12 @@ async function sendArrivalNotification(t) {
 }
 
 function tick() {
-  const grew = pomo.harvest(timers);
-  notifyArrivals();
-  paintTimer(selected().targetMs);
+  const now = Date.now();
+  const grew = pomo.harvest(timers, now);
+  notifyArrivals(now);
+  paintTimer(selected().targetMs, now);
   renderPomoPile(grew);
-  updateSidebarTimes();
+  updateSidebarTimes(now);
 }
 
 // ---------- timer actions ----------
@@ -139,16 +143,22 @@ function saveAndShow() { save(); show(); }
 
 function show() {
   const { title, targetMs } = selected();
+  const now = Date.now();
   $('title').textContent = title;
-  writeMsToInputs(targetMs ?? Date.now());
-  paintTimer(targetMs);
-  renderSidebar();
+  writeMsToInputs(targetMs ?? now);
+  paintTimer(targetMs, now);
+  renderSidebar(now);
   renderPomoPile();
 }
 
 function selectTimer(id) { selectedId = id; saveAndShow(); }
 
-function setTarget(ms) { selected().targetMs = toTarget(ms); saveAndShow(); }
+function setTarget(ms) {
+  const timer = selected();
+  timer.targetMs = toTarget(ms);
+  watchArrival(timer, Date.now());
+  saveAndShow();
+}
 
 // Without show(): the title and the pickers can be in the middle of an edit.
 function setTitle(text) {
@@ -183,7 +193,8 @@ $('pomoPile').addEventListener('click', (e) => {
   const t = e.target.closest('.pomo-t');
   if (!t || t.classList.contains('leaving')) return;
   t.classList.add('leaving');
-  setTimeout(() => { pomo.remove(); renderPomoPile(); }, 200);
+  const date = pomo.date;
+  setTimeout(() => { pomo.remove(date); renderPomoPile(); }, 200);
 });
 
 $('addTimer').addEventListener('click', () => {

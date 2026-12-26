@@ -428,10 +428,7 @@
 
     function load() {
       const stored = store.get(STORAGE_KEY);
-      const link = parseLink(location.search, $('title').textContent);
-      // Only the visitor's own title: a bookmark made before the target was set.
-      const own = link && link.target == null && link.title === stored?.title;
-      const s = own ? stored : link ?? stored;
+      const s = parseLink(location.search, $('title').textContent, stored?.title) ?? stored;
       targetMs = toTarget(s?.target);
       if (s?.title) $('title').textContent = s.title;
     }

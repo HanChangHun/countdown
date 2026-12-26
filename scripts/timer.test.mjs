@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { runInThisContext } from 'node:vm';
+import { runInNewContext, runInThisContext } from 'node:vm';
 
 // New York has a skipped and a repeated hour, so the tests run in its time zone.
 process.env.TZ = 'America/New_York';
@@ -90,6 +90,33 @@ test('a link describes the whole countdown, also without a usable target', () =>
   for (const none of ['', '?title=', '?title=Countdown', '?from=mail']) assert.equal(read(none), null, none);
 });
 
+test('a matching title reuses the stored target only when the link omits the time', () => {
+  const stored = { title: 'Party', target: at(2027, 0, 1) };
+  const load = query => parseLink(query, 'Countdown', stored.title) ?? stored;
+  assert.equal(load('?title=Party'), stored);
+  for (const target of ['at=2027-03-14T02:30', 'at=invalid', 't=invalid', 'at=']) {
+    assert.deepEqual(load(`?title=Party&${target}`), { title: 'Party', target: null });
+  }
+});
+
+test('local links and pickers reject the spring gap instead of silently advancing the clock', () => {
+  assert.equal(parseIsoLocal('2027-03-14T01:59:59'), at(2027, 2, 14, 1, 59, 59));
+  assert.equal(parseIsoLocal('2027-03-14T02:30'), null);
+  assert.equal(parseIsoLocal('2027-03-14T03:00:00'), at(2027, 2, 14, 3));
+  writeMsToInputs(at(2027, 2, 14, 1, 30));
+  page.hourInput.value = 2;
+  assert.equal(pickedMs(null), null);
+});
+
+test('local links preserve four-digit early years and still reject invalid leap days', () => {
+  for (const text of ['0001-01-01T00:00', '0096-02-29T04:05:06', '0999-12-31T23:59']) {
+    assert.equal(fmtIsoLocal(parseIsoLocal(text)), text);
+  }
+  for (const text of ['0000-01-01T00:00', '0099-02-29T00:00', '0100-02-29T00:00']) {
+    assert.equal(parseIsoLocal(text), null);
+  }
+});
+
 test('numbers that are no point in time give no target', () => {
   for (const ms of [1e300, NaN, Infinity, null, undefined, '5', {}]) assert.equal(toTarget(ms), null);
 });
@@ -106,6 +133,20 @@ test('Set without a change keeps the seconds that the web page cannot show', () 
   assert.equal(pickedMs(null), target);
   page.dateInput.value = '';
   assert.equal(pickedMs(target), null);
+});
+
+test('Set retains the second occurrence of a repeated hour on both pages', () => {
+  const first = at(2027, 10, 7, 1, 30, 42);
+  const second = first + HOUR;
+  assert.equal(parseIsoLocal('2027-11-07T01:30:42'), first);
+  for (const web of [false, true]) {
+    if (web) page.secondInput = null;
+    writeMsToInputs(second);
+    assert.equal(pickedMs(second), second);
+    page.dateInput.value = '';
+    assert.equal(pickedMs(42_000), null);
+    delete page.secondInput;
+  }
 });
 
 test('the pickers of an unset timer move on to the new day, but keep a date picked by hand', () => {
@@ -151,6 +192,21 @@ test('a session that ended yesterday while the app was closed does not count for
   assert.deepEqual([pile.count, pile.armId], [0, null]);
 });
 
+test('a single tick crossing midnight cannot lose a session or remove one from the new day', () => {
+  const midnight = at(2026, 11, 26);
+  const timer = session(midnight);
+  let now = midnight - 2;
+  const pile = new PomodoroPile(memory(), () => now++);
+  const yesterday = pile.date;
+  pile.arm(timer);
+  assert.equal(pile.harvest([timer]), false);
+  assert.equal(pile.harvest([timer]), true);
+  pile.remove(yesterday);   // an animation that began before midnight
+  assert.equal(pile.count, 1);
+  pile.remove();
+  assert.equal(pile.count, 0);
+});
+
 test('a session is dropped when its timer gets another target or name, or is removed', () => {
   const now = at(2026, 11, 25, 10);
   const timer = session(now - 1000);
@@ -170,8 +226,45 @@ test('a session that was stored with milliseconds still counts', () => {
 });
 
 test('a pile that cannot be read starts empty', () => {
-  for (const saved of [null, [], 5, { date: 1, count: 'x', armId: {}, armTarget: '9' }]) {
+  for (const saved of [null, [], 5, { date: 1, count: 'x', armId: {}, armTarget: '9' },
+    { date: '2026-12-25', count: -1 }, { date: '2026-12-25', count: 1.2 }]) {
     const { count, armId, armTarget } = new PomodoroPile(memory(saved), () => at(2026, 11, 25));
     assert.deepEqual([count, armId, armTarget], [0, null, null]);
   }
+});
+
+test('desktop notifications arm on load or Set, even just before the next tick', async () => {
+  let now = at(2027, 0, 1, 12) + 500;
+  const timers = [
+    { id: 'a', title: 'Near', targetMs: now - 500 },
+    { id: 'b', title: 'Loaded', targetMs: now + 1500 },
+  ];
+  const arrivals = [];
+  const notification = { isPermissionGranted: () => true, sendNotification: m => arrivals.push(m.title) };
+  const element = () => ({ dataset: {}, classList: { add() {}, toggle() {} }, addEventListener() {} });
+  const fields = { timerList: { ...element(), children: timers.map(() => ({ ...element(), querySelector: element })) } };
+  let setTarget, tick;
+  runInNewContext(`${source('pomodoro.js')}\n${source('main.js')}`, {
+    window: { __TAURI__: { notification } }, document: { body: element() }, $: id => fields[id] ??= element(),
+    store: { get: key => key === 'ch-countdown:v2' ? { timers, selectedId: 'a' } : null, set() {} },
+    Date: { now: () => now }, isoDate, toTarget, secondsUntil, fmtDuration,
+    fillPickers() {}, scatterDots() {}, paintTimer() {}, writeMsToInputs() {},
+    connectControls(_, set) { setTarget = set; }, everySecond(fn) { tick = fn; tick(); },
+  });
+  const advance = async ms => {
+    now += ms;
+    tick();
+    await new Promise(setImmediate);   // let the mocked permission check finish
+  };
+  setTarget(now + 500);
+  await advance(500);
+  assert.deepEqual(arrivals, ['Near']);
+  await advance(1000);
+  assert.deepEqual(arrivals, ['Near', 'Loaded']);
+  setTarget(now + 1000);
+  setTarget(null);
+  await advance(1000);
+  setTarget(now - 1000);
+  await advance(1000);
+  assert.deepEqual(arrivals, ['Near', 'Loaded']);
 });
