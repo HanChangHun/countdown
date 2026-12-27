@@ -39,9 +39,11 @@ at 280px, 300px, 360px and the default width. No new component layer is needed.
 
 ## 6. Motion & Interaction
 Keep existing timer, sidebar and Pomodoro behavior. Resizing is immediate,
-without a scale animation. The background dots stand still: animating them
-keeps the GPU busy even in the tray. Keyboard focus must remain visible on
-controls.
+without a scale animation. The 40 background dots rise, grow and fade over
+6–16 seconds. Update them together at up to 20 fps while the widget is visible,
+even if another window has focus. Pause the dots in the tray, when minimized
+or when reduced motion is requested. Resume from the same positions with one
+animation clock. Keyboard focus must remain visible on controls.
 
 ## 7. Depth & Surface
 Retain the gradient backdrop, translucent surfaces, thin white borders and

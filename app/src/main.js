@@ -291,7 +291,6 @@ if (tauri.updater) {
 
 // ---------- init ----------
 fillPickers();
-scatterDots();
 load();
 show();
 setSidebar(store.get(SIDEBAR_KEY) === 1);

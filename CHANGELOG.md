@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.12
+
+- Bring back the rising dots on Windows. They move at up to 20 frames per second and pause when the widget is hidden, minimized or Windows animation effects are off. Timers and notifications keep running.
+- Keep the timer face, sidebar and Pomodoro count in sync at the deadline. Notify even when a timer is set just before it ends.
+- Preserve local clock times when adjusting dates across daylight saving changes.
+
 ## 0.2.11
 
 - The background dots stand still. Moving ones kept the graphics card busy all the time, also while the window was hidden in the tray.

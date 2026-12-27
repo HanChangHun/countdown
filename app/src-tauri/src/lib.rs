@@ -108,6 +108,7 @@ pub fn run() {
 
             if let Some(main) = app.get_webview_window("main") {
                 main.show()?;
+                let _ = main.emit("widget-visibility", true);
             }
 
             std::thread::spawn(cleanup_stale_updater_temp_dirs);
@@ -115,13 +116,13 @@ pub fn run() {
         })
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
-                let _ = window.hide();
+                hide_to_tray(window);
                 api.prevent_close();
             }
             tauri::WindowEvent::Resized(_)
                 if window.label() == "main" && window.is_minimized().unwrap_or(false) =>
             {
-                let _ = window.hide();
+                hide_to_tray(window);
             }
             _ => {}
         })
@@ -158,6 +159,14 @@ fn set_autostart(app: &AppHandle, enable: bool) -> bool {
     }
     let _ = app.emit("autostart-changed", enabled);
     enabled
+}
+
+// A hidden WebView2 may still report a visible document. Tell the dots
+// explicitly, leaving the timer and notification clock alone.
+fn hide_to_tray(window: &tauri::Window) {
+    if window.hide().is_ok() || window.is_minimized().unwrap_or(false) {
+        let _ = window.emit("widget-visibility", false);
+    }
 }
 
 /// Bring the window back: tray click, the tray's "Open", or a second launch.

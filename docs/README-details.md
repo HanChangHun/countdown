@@ -33,7 +33,7 @@ Drag the bottom edge up to enter **glance mode**. Click **−5 min** to move the
 - **Pomodoro.** Click 🍅 to start a 25-minute session. This names the timer Pomodoro and replaces its target. Completed sessions of the day appear at the bottom right.
 - **Notification.** Windows shows "Time's up!" when a timer reaches its target.
 - **Updates.** The app looks for a new version at start and once a day, and installs it when you click **Install & restart**.
-- **System tray.** Closing or minimizing hides the window. Timers and notifications stay active. Click the tray icon or launch Countdown again to bring it back. The widget stays out of Alt+Tab and the taskbar. Choose **Quit** in the tray menu to exit.
+- **System tray.** Closing or minimizing hides the window and pauses the moving dots. Timers and notifications stay active. The dots also stay still when Windows animation effects are off. Click the tray icon or launch Countdown again to bring it back. The widget stays out of Alt+Tab and the taskbar. Choose **Quit** in the tray menu to exit.
 - **Start with Windows** is off by default. Enable it in the tray menu or at the bottom of the **Timers** sidebar (☰).
 
 ### Build
@@ -59,7 +59,7 @@ Outputs:
 - `index.html` + `assets/` — the **web** version (deployed to GitHub Pages).
 - `app/` — the **desktop** Tauri app: `app/src/` is its front end, `app/src-tauri/` the Rust shell. See [CLAUDE.md](../CLAUDE.md) and [DESIGN.md](../DESIGN.md).
 - `app/src/timer.js` — the timer script of both versions.
-- `scripts/timer.test.mjs` — tests for the timer and Pomodoro scripts: `node --test scripts/timer.test.mjs`.
+- `scripts/timer.test.mjs` and `scripts/particles.test.mjs` — run `node --test scripts/timer.test.mjs scripts/particles.test.mjs` to check timers, Pomodoros, notifications and background motion.
 - `scripts/verify-widget-shell.rs` — checks on a Windows desktop that the widget stays out of Alt+Tab and the taskbar.
 - `scripts/gen-icons.py` — regenerates the desktop app icons from the stopwatch design.
 

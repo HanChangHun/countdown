@@ -2,7 +2,9 @@
 //! rectangle as a normal window while monitors are being disconnected.
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, io, sync::Mutex};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, Window, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, Window, WindowEvent,
+};
 
 const FILE: &str = ".window-state.json";
 
@@ -237,7 +239,7 @@ pub fn show(app: &AppHandle, reset: bool) {
         }
         report(restore(&w, if reset { Mode::Reset } else { Mode::Repair }));
         // Always leave the tray usable even if querying a monitor failed.
-        report(w.show());
+        report(w.show().and_then(|_| w.emit("widget-visibility", true)));
         report(w.set_focus());
         report(save(&w));
     }));

@@ -248,7 +248,7 @@ test('desktop notifications arm on load or Set, even just before the next tick',
     window: { __TAURI__: { notification } }, document: { body: element() }, $: id => fields[id] ??= element(),
     store: { get: key => key === 'ch-countdown:v2' ? { timers, selectedId: 'a' } : null, set() {} },
     Date: { now: () => now }, isoDate, toTarget, secondsUntil, fmtDuration,
-    fillPickers() {}, scatterDots() {}, paintTimer() {}, writeMsToInputs() {},
+    fillPickers() {}, paintTimer() {}, writeMsToInputs() {},
     connectControls(_, set) { setTarget = set; }, everySecond(fn) { tick = fn; tick(); },
   });
   const advance = async ms => {

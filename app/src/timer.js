@@ -204,8 +204,7 @@ function everySecond(fn) {
 }
 
 // ---------- background ----------
-// The dots stand still. Moving ones made the GPU process draw the window 60 times a
-// second, even while it was hidden in the tray.
+// Static dots for the web page. The desktop widget runs particles.js separately.
 function scatterDots() {
   for (let i = 0; i < 40; i++) {
     const p = document.createElement('div');
