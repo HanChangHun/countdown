@@ -25,7 +25,11 @@ function escapeHtml(s) {
 }
 
 // ---------- persistence ----------
-function save() { store.set(STORAGE_KEY, { timers, selectedId }); }
+let bridgeChanged;
+function save() {
+  store.set(STORAGE_KEY, { timers, selectedId });
+  bridgeChanged?.();
+}
 
 function load() {
   const s = store.get(STORAGE_KEY);
@@ -130,7 +134,9 @@ async function sendArrivalNotification(t) {
 
 function tick() {
   const now = Date.now();
+  const before = pomo.count;
   const grew = pomo.harvest(timers, now);
+  if (before !== pomo.count) bridgeChanged?.();
   notifyArrivals(now);
   paintTimer(selected().targetMs, now);
   renderPomoPile(grew);
@@ -176,17 +182,68 @@ function deleteTimer(id) {
   saveAndShow();
 }
 
-// ---------- event wiring ----------
-connectControls(() => selected().targetMs, setTarget, setTitle);
-
 // The 🍅 button enters Pomodoro mode: name the timer so the daily pile shows,
 // run a 25-minute session, and watch its target to grow a 🍅 when it lands.
-$('pomodoroBtn').addEventListener('click', () => {
+function startPomodoro() {
   const sel = selected();
   if (!isPomodoroTimer(sel)) sel.title = 'Pomodoro';
   setTarget(Date.now() + 25 * 60000);
   pomo.arm(sel);
-});
+}
+
+function removePomodoro(date) {
+  pomo.remove(date);
+  renderPomoPile();
+  bridgeChanged?.();
+}
+
+function addTimer(title, targetMs = null) {
+  const timer = newTimer(title, toTarget(targetMs));
+  watchArrival(timer, Date.now());
+  timers.push(timer);
+  selectTimer(timer.id);
+}
+
+function applyTimerRequest({ op, timerId, title, targetMs, minutes }) {
+  if (op === 'set' || op === 'add') {
+    if (typeof title !== 'string' || [...title].length > 120 || /\p{Cc}/u.test(title)) return 'invalid';
+    if (targetMs !== null && (!Number.isSafeInteger(targetMs) || toTarget(targetMs) == null)) return 'invalid';
+    title = title.trim();
+  }
+  if (op === 'select' || op === 'delete') {
+    if (!timers.some(t => t.id === timerId)) return 'conflict';
+  } else if (op !== 'add' && op !== 'removePomodoro' && timerId !== selectedId) {
+    return 'conflict';
+  }
+  switch (op) {
+    case 'select': selectTimer(timerId); break;
+    case 'delete': deleteTimer(timerId); break;
+    case 'add': addTimer(title, targetMs); break;
+    case 'set':
+      selected().title = title;
+      setTarget(targetMs);
+      break;
+    case 'reset': setTarget(null); break;
+    case 'shift': {
+      if (minutes !== 5 && minutes !== -5) return 'invalid';
+      const target = addMinutes(selected().targetMs ?? Date.now(), minutes);
+      if (toTarget(target) == null) return 'invalid';
+      setTarget(target);
+      break;
+    }
+    case 'pomodoro': startPomodoro(); break;
+    case 'removePomodoro':
+      if (!pomo.count) return 'conflict';
+      removePomodoro();
+      break;
+    default: return 'invalid';
+  }
+  return null;
+}
+
+// ---------- event wiring ----------
+connectControls(() => selected().targetMs, setTarget, setTitle);
+$('pomodoroBtn').addEventListener('click', startPomodoro);
 
 // Click a 🍅 to drop it from today's pile — a quick fade, then the count falls.
 $('pomoPile').addEventListener('click', (e) => {
@@ -194,13 +251,10 @@ $('pomoPile').addEventListener('click', (e) => {
   if (!t || t.classList.contains('leaving')) return;
   t.classList.add('leaving');
   const date = pomo.date;
-  setTimeout(() => { pomo.remove(date); renderPomoPile(); }, 200);
+  setTimeout(() => removePomodoro(date), 200);
 });
 
-$('addTimer').addEventListener('click', () => {
-  timers.push(newTimer(`Timer ${timers.length + 1}`));
-  selectTimer(timers.at(-1).id);
-});
+$('addTimer').addEventListener('click', () => addTimer(`Timer ${timers.length + 1}`));
 
 $('timerList').addEventListener('click', (e) => {
   const li = e.target.closest('.timer-item');
@@ -295,6 +349,10 @@ load();
 show();
 setSidebar(store.get(SIDEBAR_KEY) === 1);
 everySecond(tick);
+if (tauri.core) {
+  bridgeChanged = startCountdownBridge(tauri.core.invoke,
+    () => ({ selectedId, timers, pomodoroCount: pomo.count }), applyTimerRequest);
+}
 
 // ---------- custom titlebar (frameless Tauri window) ----------
 if (tauri.window) {

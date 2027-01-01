@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.13
 
+- Let local desktop widgets display and control timers through a per-user file API. Countdown keeps handling alerts and daily Pomodoros, including while hidden in the tray.
 - Shrink the Windows widget to 240 × 160 while keeping all four timer tiles and compact controls visible.
 
 ## 0.2.12

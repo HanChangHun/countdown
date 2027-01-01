@@ -1,5 +1,6 @@
 #[cfg(windows)]
 mod alt_tab;
+mod bridge;
 mod placement;
 
 use tauri::{
@@ -128,6 +129,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_autostart_cmd,
+            bridge::countdown_exchange,
             is_autostart_enabled
         ])
         .run(tauri::generate_context!())

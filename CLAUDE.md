@@ -28,6 +28,7 @@ empty, so a widget about 150px tall keeps the timer boxes whole.
     - `timer.js` — time functions, links, controls and timer face. The web page loads it too. It must stay a plain script, because modules do not load from `file://`.
     - `particles.js` — desktop dots. Native `widget-visibility` events, document visibility and reduced motion control a single 20 fps interval. The web page keeps its static dots.
     - `pomodoro.js` — today's pile of finished sessions and the one session being watched.
+    - `bridge.js` — desktop file exchange with `app/src-tauri/src/bridge.rs`. Keep timer actions in `main.js`, and publish only the timer state described in [the local API](docs/README-details.md#local-desktop-api).
     - `main.js` — the list of timers, the Pomodoro shelf and everything that needs Tauri, through the `window.__TAURI__` globals (`withGlobalTauri: true`): the titlebar window controls, the updater, the time's-up notification, and the sidebar's "start with Windows" checkbox (the `set_autostart_cmd` / `is_autostart_enabled` commands plus the `autostart-changed` event).
     - `index.html`, `style.css`, `favicon.svg`. The short-window "glance" mode is in the `@media (max-height: 440px)` blocks of `style.css`. Links with `target="_blank"` are opened by the `opener` plugin itself; their address has to be allowed in `capabilities/default.json`.
   - `app/src-tauri/src/main.rs` + `lib.rs` — the Rust shell. `main.rs` calls `countdown_app_lib::run()`; `lib.rs` registers, in order, `tauri-plugin-single-instance` (first, so a second launch exits and just focuses the running window), `placement.rs` (window size and position), `tauri-plugin-autostart` (behind the two commands so the tray's check item and the sidebar checkbox stay in sync), plus `opener`, `updater` and `notification`. It also builds the system tray (`tray-icon` feature): Open / Reset Window Position / Start with Windows / Quit. Left-click opens the window. Closing and minimizing hide it instead.
@@ -37,7 +38,7 @@ empty, so a widget about 150px tall keeps the timer boxes whole.
   - `app/src-tauri/tauri.conf.json` — window size, a strict local-only CSP, `withGlobalTauri`, bundle target (NSIS), icons.
   - `app/src-tauri/capabilities/default.json` — permission allowlist for the main window.
 - **`index.html` (repo root) + `assets/`** — the **web** version, deployed to GitHub Pages. Markup, style and storage are its own; everything else comes from `app/src/timer.js`. After a change there, check both pages: the web page gets it with the push, the desktop app with the next release. The page also has to work when it is opened from disk.
-- **`scripts/timer.test.mjs` and `scripts/particles.test.mjs`** — timer, Pomodoro, notification and dot animation tests. Run `node --test scripts/timer.test.mjs scripts/particles.test.mjs` without extra packages.
+- **`scripts/*.test.mjs`** — timer, Pomodoro, notification, local bridge and dot animation tests. Run `node --test scripts/timer.test.mjs scripts/particles.test.mjs scripts/bridge.test.mjs` without extra packages.
 - **`scripts/gen-icons.py`** — regenerates `app/src-tauri/icons/*` from the `favicon.svg` stopwatch design (Pillow, no SVG rasterizer needed). Run when the icon changes.
 
 ## Dev

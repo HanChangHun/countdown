@@ -36,6 +36,39 @@ Drag the bottom edge up to enter **glance mode**. Click **−5 min** to move the
 - **System tray.** Closing or minimizing hides the window and pauses the moving dots. Timers and notifications stay active. The dots also stay still when Windows animation effects are off. Click the tray icon or launch Countdown again to bring it back. The widget stays out of Alt+Tab and the taskbar. Choose **Quit** in the tray menu to exit.
 - **Start with Windows** is off by default. Enable it in the tray menu or at the bottom of the **Timers** sidebar (☰).
 
+### Local desktop API
+
+Countdown 0.2.13 and later exchange JSON files with desktop widgets under the same Windows account. This runs automatically while Countdown is open, including in the tray. It opens no network port. Programs with access to this folder can see timer titles and targets and submit changes.
+
+The folder is `%LOCALAPPDATA%\io.github.hanchanghun.countdown\bridge-v1\`. Countdown replaces `state.json` after changes and about every four seconds. The last file remains after **Quit**. Check `updatedAt` before relying on it. Times are Unix milliseconds and timer targets round down to whole seconds.
+
+```json
+{
+  "version": 1,
+  "updatedAt": 1798761600000,
+  "revision": "0123456789abcdef0123456789abcdef",
+  "selectedId": "t1",
+  "timers": [{ "id": "t1", "title": "Meeting", "targetMs": null }],
+  "pomodoroCount": 0
+}
+```
+
+Each request uses a fresh 32-character lowercase hexadecimal `id`, the current `revision`, an `expiresAt` timestamp up to 30 seconds ahead, and one `op` from the table. Write at most 4096 bytes of UTF-8 JSON to a temporary file in the folder and rename it to `req-<id>.json` when complete.
+
+| `op` | Additional fields | Effect |
+| --- | --- | --- |
+| `select`, `delete` | `timerId` | Select or remove an existing timer. |
+| `add` | `title`, `targetMs` | Add and select a timer. |
+| `set` | `timerId`, `title`, `targetMs` | Replace the selected timer’s title and target. |
+| `shift` | `timerId`, `minutes` | Adjust by 5 or −5 minutes, starting from now if unset. |
+| `reset` | `timerId` | Clear the selected timer's target. |
+| `pomodoro` | `timerId` | Start a 25-minute session on the selected timer. |
+| `removePomodoro` | None | Remove one completed session from today's pile. |
+
+Use a string of up to 120 characters without control characters for `title`. An empty string is allowed. For `targetMs`, pass an integer timestamp or explicit `null`. The selected timer must match `timerId` for `set`, `shift`, `reset` and `pomodoro`.
+
+Wait for `ack-<id>.json` before sending the next request. Countdown publishes the current state first, then writes `{"ok":true}` or `{"ok":false,"error":"conflict"}`. Other errors are `invalid` and `expired`. A revision changes on edits, Pomodoro count changes and restart. Read the latest state after a conflict or timeout before deciding whether to repeat an action. Clients can remove acknowledgements after reading them. Countdown cleans up old responses after a minute.
+
 ### Build
 
 The desktop app uses [Tauri 2](https://tauri.app) with Rust and WebView2.
@@ -59,7 +92,7 @@ Outputs:
 - `index.html` + `assets/` — the **web** version (deployed to GitHub Pages).
 - `app/` — the **desktop** Tauri app: `app/src/` is its front end, `app/src-tauri/` the Rust shell. See [CLAUDE.md](../CLAUDE.md) and [DESIGN.md](../DESIGN.md).
 - `app/src/timer.js` — the timer script of both versions.
-- `scripts/timer.test.mjs` and `scripts/particles.test.mjs` — run `node --test scripts/timer.test.mjs scripts/particles.test.mjs` to check timers, Pomodoros, notifications and background motion.
+- Run `node --test scripts/timer.test.mjs scripts/particles.test.mjs scripts/bridge.test.mjs` to check timers, Pomodoros, notifications, background motion and the local API. Run `cargo test --lib` in `app/src-tauri` for the native exchange and window tests.
 - `scripts/verify-widget-shell.rs` — checks on a Windows desktop that the widget stays out of Alt+Tab and the taskbar.
 - `scripts/gen-icons.py` — regenerates the desktop app icons from the stopwatch design.
 

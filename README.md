@@ -11,4 +11,6 @@ Count down to an event, then see how much time has passed since it started.
 
 Closing the Windows app hides it in the tray. Timers and notifications stay active until you choose **Quit**.
 
+Local widgets running under the same Windows account can [read and control timers](docs/README-details.md#local-desktop-api) while Countdown is running.
+
 [Controls, sharing and builds](docs/README-details.md) · [MIT license](LICENSE)
