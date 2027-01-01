@@ -23,10 +23,14 @@
 
   <main class="main">
   <div class="timer-stage">
-  <div class="container">
+  <div class="container" id="primaryTimer">
     <div class="timer-display">
     <div class="badge" id="badge">UPCOMING</div>
-    <h1 id="title" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Click to name" title="Click to rename">Meeting</h1>
+    <div class="timer-heading">
+      <button id="focusScope" type="button" title="Change sharing">Local</button>
+      <h1 id="title" contenteditable="plaintext-only" spellcheck="false" data-placeholder="Click to name" title="Click to rename">Meeting</h1>
+      <button id="focusClose" type="button" title="Hide timer" aria-label="Hide timer">×</button>
+    </div>
     <p class="meta-target"><span class="meta-label">Target</span><span id="metaTarget">--</span></p>
     <p class="meta-now"><span class="meta-label">Now</span><span id="metaNow">--</span></p>
 
@@ -56,6 +60,8 @@
 
     <p class="credit">by <a href="https://github.com/HanChangHun" target="_blank" rel="noopener">HanChangHun</a></p>
   </div>
+  <div id="extraTimers" aria-label="Other open timers" hidden></div>
+  <button type="button" id="emptyTimers" hidden>Choose timers to show</button>
   </div>
   <section class="pomo-shelf" id="pomoShelf" aria-label="Completed Pomodoros today" hidden>
     <div class="pomo-pile" id="pomoPile"></div>
@@ -65,9 +71,27 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head"><span>Timers</span><button id="addTimer" type="button" title="Add a timer">+</button></div>
     <ul class="timer-list" id="timerList"></ul>
+    <p id="syncNote" hidden>Sharing requires a running companion on each PC. Sync status is unavailable here.</p>
     <label class="autostart" id="autostartRow" hidden><input type="checkbox" id="autostartToggle"> start with Windows</label>
     <button class="link-btn" id="checkUpdates" type="button">check for updates</button>
   </aside>
+
+  <dialog id="timerDialog" aria-labelledby="dialogTitle">
+    <form id="timerForm">
+      <h2 id="dialogTitle"></h2>
+      <div id="timerFields">
+        <label>Name<input id="timerName" type="text" autocomplete="off" placeholder="Untitled"></label>
+        <label>Target (optional)<input id="timerTarget" type="datetime-local" step="1"></label>
+        <label id="shareField"><input id="timerShared" type="checkbox"> Share with other PCs</label>
+      </div>
+      <p id="dialogMessage"></p>
+      <p id="dialogError" role="alert"></p>
+      <div class="dialog-buttons">
+        <button type="button" id="dialogCancel">Cancel</button>
+        <button class="primary" type="submit" id="dialogSubmit"></button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="update-banner" id="updateBanner" hidden>
     <span id="updateMsg"></span>
@@ -78,6 +102,7 @@
   <script src="timer.js"></script>
   <script src="pomodoro.js"></script>
   <script src="bridge.js"></script>
+  <script src="sharing.js"></script>
   <script src="main.js"></script>
   <script src="particles.js"></script>
 </body>

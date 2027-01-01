@@ -56,7 +56,7 @@ body {
   top: var(--titlebar-h, 0px);
   right: 0;
   bottom: 0;
-  width: 220px;
+  width: min(100%, 305px);
   transform: translateX(100%);
   transition: transform 0.25s ease;
   display: flex;
@@ -126,6 +126,8 @@ body.sidebar-open .sidebar { transform: translateX(0); }
 
 .timer-list {
   flex: 1 1 auto;
+  min-height: 78px;
+  overflow-y: auto;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -135,14 +137,12 @@ body.sidebar-open .sidebar { transform: translateX(0); }
 }
 
 .timer-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.55rem;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.4rem;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid transparent;
-  cursor: pointer;
   transition: background 0.2s, border-color 0.2s;
 }
 
@@ -156,35 +156,18 @@ body.sidebar-open .sidebar { transform: translateX(0); }
 .ti-title {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.82rem;
+  font-size: max(12px, 0.85rem);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .ti-rem {
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.55);
+  font-size: max(11px, 0.8rem);
+  color: #d1c8f9;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-
-.ti-del {
-  height: auto;
-  padding: 0 0.2rem;
-  background: none;
-  border: none;
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 0.95rem;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0;
-  backdrop-filter: none;
-  transition: opacity 0.15s, color 0.15s;
-}
-
-.timer-item:hover .ti-del { opacity: 1; }
-.ti-del:hover { color: #fb7185; background: none; }
 
 .sidebar .link-btn { text-align: center; margin-top: 0; }
 
@@ -972,4 +955,183 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   #dateInput { grid-column: 1 / -1; }
   #resetBtn { grid-column: 3; }
   #pomodoroBtn { grid-column: 5; justify-self: center; }
+}
+
+/* Focused timer, extra cards and the timer manager. */
+#primaryTimer[hidden], #extraTimers[hidden], #timerFields[hidden], #timerDialog #shareField[hidden] { display: none; }
+.timer-heading {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr) 3.4rem;
+  width: 100%;
+  align-items: center;
+}
+
+.timer-heading button, .ti-hide, .ti-actions button {
+  padding: 0;
+  height: 24px;
+  border-radius: 8px;
+  letter-spacing: 0;
+  font-size: max(10px, 0.75rem);
+  color: #ded7f8;
+  border: 1px solid #ffffff14;
+  background: #ffffff09;
+}
+
+#focusClose, .ti-hide {
+  justify-self: end;
+  width: 24px;
+  font-size: 16px;
+}
+
+button[data-shared="true"], .ti-show[aria-pressed="true"] {
+  color: #e6d5ff;
+  background: #b076ff30;
+  border-color: #d8b4fe45;
+}
+
+.timer-heading button:hover, .ti-hide:hover, .ti-actions button:hover { background: #ffffff20; }
+#focusClose:hover, .ti-hide:hover, .ti-del:hover { color: #ffb1bf; }
+
+#extraTimers {
+  flex: none;
+  display: grid;
+  width: min(calc(100% - 22px), 480px);
+  gap: 4px;
+  max-height: 30vh;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+}
+
+.extra-card {
+  scroll-snap-align: start;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 3px;
+  border: 1px solid #ffffff1a;
+  background: #ffffff0c;
+  border-radius: 10px;
+}
+
+:is(#extraTimers, #timerDialog, .timer-list, .sidebar)::-webkit-scrollbar {
+  display: block;
+  width: 5px;
+}
+:is(#extraTimers, #timerDialog, .timer-list, .sidebar)::-webkit-scrollbar-thumb {
+  background: #d1c8f955;
+  border-radius: 6px;
+}
+
+.ti-open {
+  padding: 0 5px;
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  height: 24px;
+  letter-spacing: 0;
+  backdrop-filter: none;
+}
+
+.extra-card .ti-rem { color: #ffcd9d; }
+.ti-hide { flex: none; }
+
+.ti-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 0.85fr 1fr;
+  gap: 4px;
+}
+.ti-actions .ti-del { color: #f5b6d0; }
+#syncNote, #timerDialog p { color: #cec6e8; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+
+#timerDialog {
+  margin: auto;
+  width: min(340px, calc(100vw - 14px));
+  max-width: none;
+  max-height: calc(100vh - var(--titlebar-h) - 8px);
+  top: var(--titlebar-h);
+  padding: clamp(9px, 3vw, 18px);
+  background: #272052;
+  color: white;
+  border: 1px solid #ffffff3d;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px #05021d50;
+}
+
+#timerDialog::backdrop { background: #0705209c; }
+#timerForm, #timerFields { display: grid; gap: 10px; min-width: 0; }
+#timerDialog h2 { font-size: max(15px, 1.15rem); }
+#timerDialog p:empty { display: none; }
+#timerDialog #dialogError { color: #ffb7c1; }
+#timerDialog label { display: grid; gap: 4px; color: #ded4ff; font-size: 12px; min-width: 0; }
+#timerDialog input:not([type=checkbox]) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #ffffff40;
+  border-radius: 7px;
+  padding: 5px 7px;
+  height: 30px;
+  background: #191539;
+  color: white;
+  font: inherit;
+}
+
+#timerDialog #shareField { display: flex; align-items: center; gap: 6px; }
+#timerShared { accent-color: #ba90fb; }
+.dialog-buttons { display: flex; gap: 6px; justify-content: flex-end; }
+.dialog-buttons button { height: 30px; font-size: 12px; }
+#timerDialog .danger { background: #8e3658; }
+
+@media (max-height: 440px) {
+  #extraTimers { max-height: 104px; }
+  #timerDialog { padding: 9px; }
+  #timerForm, #timerFields { gap: 6px; }
+  .sidebar .timer-list { flex: 1 0 72px; }
+  #syncNote { font-size: 11px; }
+}
+
+/* Reserve complete rows, including space for the optional Pomodoro shelf. */
+@media (max-height: 360px) {
+  #extraTimers { max-height: 68px; }
+}
+
+@media (221px <= height <= 325px) {
+  .timer-stage:has(#extraTimers:not([hidden])) {
+    .container { gap: 4px; padding-block: 3px; }
+    .timer-display { padding-block: 0; }
+    .meta-target { font-size: 11px; margin: 0 0 3px; }
+    h1 { font-size: 16px; }
+    .unit { padding-block: 3px; }
+    .unit .number { font-size: 21px; }
+    .unit .label { font-size: 9px; margin-top: 1px; }
+  }
+}
+
+@media (max-height: 269px) {
+  #extraTimers { max-height: 32px; }
+}
+
+@media (max-height: 220px) {
+  .timer-heading button { height: 17px; font-size: 10px; }
+  #focusClose { width: 20px; font-size: 15px; }
+  .extra-card { padding: 1px; }
+  .extra-card button { height: 19px; }
+  #extraTimers { max-height: 50px; }
+}
+
+@media (max-height: 195px) {
+  #extraTimers { max-height: 23px; }
+}
+
+@media (max-height: 174px) {
+  .timer-stage:has(#extraTimers:not([hidden])) .meta-target { display: none; }
+}
+
+@media (max-width: 260px) {
+  #timerDialog input:not([type=checkbox]) { font-size: 11px; padding-inline: 3px; }
 }

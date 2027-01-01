@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.14
+
+- Show several timers together in the Windows app. Click a compact card to focus it or **×** to hide it. Hidden timers still trigger notifications.
+- Add, edit and delete timers from the **Timers** list. Countdown remembers the open cards on each PC and keeps existing timers local on upgrade.
+- Choose **Local** or **Shared** for each timer. A compatible companion on each PC syncs shared names, targets and removals. The desktop file API now supports `scope`, `merge` and edits to timers outside the main view.
+
 ## 0.2.13
 
 - Let local desktop widgets display and control timers through a per-user file API. Countdown keeps handling alerts and daily Pomodoros, including while hidden in the tray.

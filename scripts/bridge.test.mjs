@@ -11,17 +11,19 @@ const helpers = runInNewContext(source('timer.js') + '\n({isoDate, toTarget, add
 const id = 'b'.repeat(32);
 const start = new Date(2027, 0, 1, 12).getTime();
 
-function desktop() {
+function desktop(initial) {
   let now = start, pending, tick, edit, latest;
-  const saved = new Map([['ch-countdown:v2', {
+  const saved = new Map([['ch-countdown:v2', initial ?? {
     selectedId: 'a', timers: [{ id: 'a', title: 'Lunch', targetMs: null }],
   }]]);
   const arrivals = [];
   const element = () => ({
-    classList: { add() {}, toggle() {} }, dataset: {}, setAttribute() {}, addEventListener() {},
+    classList: { add() {}, toggle() {} }, dataset: {}, setAttribute() {},
+    addEventListener(type, listener) { this[type] = listener; },
     querySelector: element,
   });
-  const fields = { timerList: { ...element(), children: Array.from({ length: 8 }, element) } };
+  const list = () => ({ ...element(), children: Array.from({ length: 8 }, element) });
+  const fields = { timerList: list(), extraTimers: list() };
   function invoke(name, args) {
     if (name === 'is_autostart_enabled') return Promise.reject();
     assert.equal(name, 'countdown_exchange');
@@ -32,7 +34,7 @@ function desktop() {
     });
   }
   const notification = { isPermissionGranted: () => true, sendNotification: m => arrivals.push(m.title) };
-  runInNewContext(['pomodoro.js', 'bridge.js', 'main.js'].map(source).join('\n'), {
+  runInNewContext(['pomodoro.js', 'bridge.js', 'sharing.js', 'main.js'].map(source).join('\n'), {
     ...helpers, crypto: webcrypto, Date: { now: () => now }, setTimeout: fn => queueMicrotask(fn),
     store: saved, document: { body: element() }, $: key => fields[key] ??= element(),
     window: { __TAURI__: { core: { invoke }, notification } },
@@ -46,7 +48,7 @@ function desktop() {
     return pending.payload;
   }
   return {
-    arrivals, saved, edit, reply,
+    arrivals, saved, edit, reply, fields,
     get state() { return latest; },
     async advance(ms) { now += ms; tick(); return reply(null); },
     async send(action, error = null) {
@@ -88,7 +90,8 @@ test('commands reuse selection, seconds, persistence and notifications even afte
   assert.equal(app.state.timers[1].targetMs, start + 1000);
   assert.deepEqual(await app.reply(new Error('temporarily locked')), added);
   assert.equal(app.state.timers.length, 2);
-  await app.send({ op: 'reset', timerId: 'a' }, 'conflict');
+  await app.send({ op: 'reset', timerId: 'a' });
+  assert.equal(app.state.selectedId, timerId);
   await app.send({ op: 'select', timerId: 'a' });
   await app.send({ op: 'shift', timerId: 'a', minutes: 5 });
   assert.equal(app.state.timers[0].targetMs, start + 300000);
@@ -121,4 +124,105 @@ test('the original Pomodoro pile grows once and can be decremented', async () =>
   await app.send({ op: 'removePomodoro' }, 'conflict');
   await app.send({ op: 'reset', timerId: 'a' });
   assert.equal(app.state.timers[0].targetMs, null);
+});
+
+test('sharing, editing, unsharing and re-sharing retain the local timer while retiring old IDs', async () => {
+  const app = desktop();
+  assert.equal(app.state.syncVersion, 1);
+  assert.deepEqual(app.state.removed, []);
+  await app.send({ op: 'scope', timerId: 'a', shared: 1 }, 'invalid');
+  await app.send({ op: 'add', title: '', targetMs: null, shared: null }, 'invalid');
+  await app.send({ op: 'scope', timerId: 'a', shared: true });
+  const { syncId, stamp } = app.state.timers[0];
+  assert.match(syncId, /^[a-f0-9]{32}$/);
+  assert.equal(stamp, start);
+  await app.send({ op: 'scope', timerId: 'a', shared: true });
+  assert.equal(app.state.timers[0].syncId, syncId);
+  await app.send({ op: 'add', title: 'Break', targetMs: null, shared: true });
+  const second = app.state.timers[1];
+  assert.notEqual(second.syncId, syncId);
+  for (const [i, action] of [
+    { op: 'shift', minutes: 5 }, { op: 'set', title: 'Work', targetMs: start },
+    { op: 'pomodoro' }, { op: 'reset' },
+  ].entries()) {
+    await app.send({ ...action, timerId: 'a' });
+    assert.equal(app.state.selectedId, second.id);
+    assert.deepEqual(app.state.timers[1], second);
+    assert.equal(app.state.timers[0].stamp, stamp + i + 1);
+  }
+  await app.send({ op: 'scope', timerId: 'a', shared: false });
+  const local = { id: 'a', title: 'Pomodoro', targetMs: null };
+  assert.deepEqual(app.state.timers[0], local);
+  assert.deepEqual(app.state.removed, [{ syncId, stamp: stamp + 5 }]);
+  await app.send({ op: 'scope', timerId: 'a', shared: true });
+  assert.notEqual(app.state.timers[0].syncId, syncId);
+  await app.send({ op: 'delete', timerId: second.id });
+  assert.deepEqual(app.state.removed[1], { syncId: second.syncId, stamp: second.stamp + 1 });
+});
+
+test('merge compares Unicode values, preserves incoming stamps and cannot resurrect a retired ID', async () => {
+  let app = desktop();
+  const local = app.state.timers[0];
+  const record = { syncId: id, title: '\uE000', targetMs: start, stamp: 12 };
+  const merge = changes => app.send({ op: 'merge', record: { ...record, ...changes } });
+  await merge({});
+  const remoteId = app.state.timers[1].id;
+  assert.notEqual(remoteId, 'a');
+  assert.equal(app.state.selectedId, 'a');
+  await merge({ title: '🍉', targetMs: null });
+  await merge({ title: '🍉', targetMs: -390 });
+  await merge({ title: '🍉', targetMs: null });
+  await merge({ title: '\uFFFF', targetMs: start });
+  await merge({ title: '🍎', stamp: 11 });
+  assert.deepEqual(app.state.timers[1], { ...record, id: remoteId, title: '🍉', targetMs: -390 });
+  const restart = () => desktop(structuredClone(app.saved.get('ch-countdown:v2')));
+  app = restart();
+  assert.equal(app.state.timers[1].targetMs, -390);
+  await merge({ stamp: 13 });
+  assert.deepEqual(app.state.timers[1], { ...record, id: remoteId, stamp: 13 });
+  await app.send({ op: 'merge', record: { syncId: id, stamp: 7, deleted: true } });
+  app = restart();
+  await merge({ stamp: 999 });
+  await app.send({ op: 'merge', record: { syncId: id, stamp: 5, deleted: true } });
+  assert.deepEqual(app.state.removed, [{ syncId: id, stamp: 7 }]);
+  assert.deepEqual(app.state.timers, [local]);
+  assert.equal(app.state.selectedId, 'a');
+});
+
+test('malformed merges fail without touching any local timer', async () => {
+  const app = desktop(), original = app.state;
+  const base = { syncId: id, stamp: 1, title: 'Shared', targetMs: null };
+  for (const record of [
+    null, {}, { ...base, id: 'a' }, { ...base, syncId: 'a' }, { ...base, syncId: id.toUpperCase() },
+    { ...base, stamp: 0 }, { ...base, stamp: Number.MAX_SAFE_INTEGER + 1 }, { ...base, stamp: 1.5 },
+    { ...base, title: '🍉'.repeat(121) }, { ...base, title: '\uD800' }, { ...base, title: '\n' },
+    { ...base, targetMs: 8.65e15 }, { ...base, targetMs: '1' }, { ...base, targetMs: undefined },
+    { ...base, deleted: true }, { syncId: id, stamp: 1, deleted: false }, { syncId: id, deleted: true },
+  ]) {
+    await app.send({ op: 'merge', record }, 'invalid');
+    assert.deepEqual(app.state, original);
+  }
+});
+
+test('closing the main card promotes another, then hides all without deleting or sharing visibility', async () => {
+  const app = desktop({
+    selectedId: 'a', openIds: ['a', 'b'],
+    timers: [{ id: 'a', title: 'Local', targetMs: null }, { id: 'b', title: 'Other', targetMs: start + 1000 }],
+  });
+  const timers = app.state.timers;
+  assert.equal(app.fields.extraTimers.hidden, false);
+  app.fields.focusClose.click();
+  await app.advance(0);
+  assert.equal(app.state.selectedId, 'b');
+  assert.equal(app.fields.extraTimers.hidden, true);
+  app.fields.focusClose.click();
+  await app.advance(1000);
+  assert.deepEqual(app.arrivals, ['Other']);
+  assert.deepEqual(app.state.timers, timers);
+  assert.equal('openIds' in app.state, false);
+  const restarted = desktop(structuredClone(app.saved.get('ch-countdown:v2')));
+  assert.equal(restarted.fields.primaryTimer.hidden, true);
+  assert.equal(restarted.fields.emptyTimers.hidden, false);
+  await restarted.send({ op: 'select', timerId: 'a' });
+  assert.equal(restarted.fields.primaryTimer.hidden, false);
 });

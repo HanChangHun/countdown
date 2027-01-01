@@ -241,10 +241,10 @@ test('desktop notifications arm on load or Set, even just before the next tick',
   ];
   const arrivals = [];
   const notification = { isPermissionGranted: () => true, sendNotification: m => arrivals.push(m.title) };
-  const element = () => ({ dataset: {}, classList: { add() {}, toggle() {} }, addEventListener() {} });
+  const element = () => ({ dataset: {}, classList: { add() {}, toggle() {} }, addEventListener() {}, setAttribute() {} });
   const fields = { timerList: { ...element(), children: timers.map(() => ({ ...element(), querySelector: element })) } };
   let setTarget, tick;
-  runInNewContext(`${source('pomodoro.js')}\n${source('main.js')}`, {
+  runInNewContext(`${source('pomodoro.js')}\n${source('sharing.js')}\n${source('main.js')}`, {
     window: { __TAURI__: { notification } }, document: { body: element() }, $: id => fields[id] ??= element(),
     store: { get: key => key === 'ch-countdown:v2' ? { timers, selectedId: 'a' } : null, set() {} },
     Date: { now: () => now }, isoDate, toTarget, secondsUntil, fmtDuration,
