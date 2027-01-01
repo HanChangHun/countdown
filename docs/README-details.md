@@ -29,7 +29,7 @@ The app requires Windows 10 or later. The installer is unsigned, so Windows Smar
 Drag the bottom edge up to enter **glance mode**. Click **−5 min** to move the target earlier or **+5 min** to move it later. Drag the edge back down to edit the date and time.
 
 - **Timers.** Open the list with ☰ to add, select or remove timers.
-- **Window.** Click the pin to keep the timer on top. The window shrinks to 280 × 160 and remembers its size and position. If its monitor is disconnected and the window is out of reach, it moves to the center of the main screen at its default size. **Reset Window Position** in the tray menu does the same.
+- **Window.** Click the pin to keep the timer on top. The window shrinks to 240 × 160 and remembers its size and position. If its monitor is disconnected and the window is out of reach, it moves to the center of the main screen at its default size. **Reset Window Position** in the tray menu does the same.
 - **Pomodoro.** Click 🍅 to start a 25-minute session. This names the timer Pomodoro and replaces its target. Completed sessions of the day appear at the bottom right.
 - **Notification.** Windows shows "Time's up!" when a timer reaches its target.
 - **Updates.** The app looks for a new version at start and once a day, and installs it when you click **Install & restart**.

@@ -11,13 +11,16 @@ Translucent white surfaces and borders retain their existing opacity levels.
 ## 3. Typography
 Segoe UI with system fallbacks; tabular timer numbers. Existing rem scale is
 preserved at 360px and above. Below that, the root size scales continuously
-from 16px down to 12.8px. Titlebar text has a 10px floor, sidebar text stays at 11–13px, and compact
-controls have a 10px floor. Preset padding shrinks to 0.55rem per side. Editable titles wrap long words inside their container.
+from 16px down to 12.8px. Keep the titlebar name in title case at 12px and sidebar text at 11–13px.
+Through 300px width, use 11px secondary text and compact controls. Narrow
+glance titles scroll on one line. Full-size titles wrap long words.
 
 ## 4. Spacing & Layout
-Native minimum width: 280px; minimum height: 160px. Default size stays 760×640
+Native minimum width: 240px; minimum height: 160px. Default size stays 760×640
 and saved window geometry is preserved. Rem-based spacing follows the root
-scale. Four timer units stay on one row; controls and preset pills may wrap.
+scale. Through 300px width the titlebar and body use 11px side insets. The
+four timer tiles and the compact action row share the same width. The full
+layout keeps the three time selectors together and allows preset pills to wrap.
 The 440px height breakpoint switches to the glance layout. Center the timer
 and its action row as one group, with a small gap between them; do not stretch
 that gap when the window grows. Only the display shrinks/scrolls for long titles
@@ -35,7 +38,7 @@ Existing shared primitives: `.unit` number/label glass tiles; primary, ghost
 and preset buttons; native date/select controls; `.timer-item` list rows;
 fixed titlebar; sliding sidebar. Keep hover/focus and selected states.
 Exercise unset, running, elapsed, long-title, sidebar-open and glance states
-at 280px, 300px, 360px and the default width. No new component layer is needed.
+at 224px (240px minus resize borders), 258px, 280px, 300px, 360px and the default width. No new component layer is needed.
 
 ## 6. Motion & Interaction
 Keep existing timer, sidebar and Pomodoro behavior. Resizing is immediate,

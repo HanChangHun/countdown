@@ -389,11 +389,18 @@ mod tests {
 
     #[test]
     fn accepts_the_smallest_window_windows_allows() {
-        // Outer 280 x 160 minus the hidden resize border at each scale.
-        let min = Profile {
+        // Use the actual window minimum minus the hidden resize border at each scale.
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let window = &config["app"]["windows"][0];
+        let profile = Profile {
             default: (760.0, 640.0),
-            min: (280.0, 160.0),
+            min: (
+                window["minWidth"].as_f64().unwrap(),
+                window["minHeight"].as_f64().unwrap(),
+            ),
         };
+        assert_eq!(profile.min, (240.0, 160.0));
         for (scale, frame_w, frame_h) in [
             (1.0, 16, 9),
             (1.25, 18, 10),
@@ -404,11 +411,11 @@ mod tests {
             let smallest = Bounds {
                 x: 100,
                 y: 100,
-                width: (280.0 * scale) as u32 - frame_w,
-                height: (160.0 * scale) as u32 - frame_h,
+                width: (profile.min.0 * scale) as u32 - frame_w,
+                height: (profile.min.1 * scale) as u32 - frame_h,
             };
             assert!(
-                smallest.usable(&[area(0, 0, 3840, 2088, scale)], min),
+                smallest.usable(&[area(0, 0, 3840, 2088, scale)], profile),
                 "scale {scale}"
             );
         }

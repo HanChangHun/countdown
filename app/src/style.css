@@ -755,7 +755,12 @@ button.ghost:hover {
 }
 
 /* ---- Custom titlebar (frameless Tauri window) ------------------------- */
-:root { --titlebar-h: 38px; }
+:root {
+  --titlebar-h: 38px;
+  --titlebar-gap: 0.55rem;
+  --titlebar-inset: 0.3rem;
+  --win-btn-width: 40px;
+}
 
 .titlebar {
   position: fixed;
@@ -765,8 +770,8 @@ button.ghost:hover {
   height: var(--titlebar-h);
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0 0.3rem 0 0.85rem;
+  gap: var(--titlebar-gap);
+  padding: 0 var(--titlebar-inset) 0 0.85rem;
   background: rgba(15, 12, 41, 0.55);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   backdrop-filter: blur(14px);
@@ -777,17 +782,15 @@ button.ghost:hover {
 
 .titlebar .tb-title {
   flex: 1;
-  font-size: 0.68rem;
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;   /* UPCOMING 배지·TARGET 라벨과 같은 타이포 언어 */
-  letter-spacing: 2px;
-  color: rgba(230, 220, 255, 0.55);
+  color: rgba(230, 220, 255, 0.85);
 }
 
 .win-btn {
-  flex: 0 0 40px;
+  flex: 0 0 var(--win-btn-width);
   padding: 0;
-  width: 40px;
+  width: var(--win-btn-width);
   height: 29px;
   border: none;
   background: transparent;
@@ -827,7 +830,6 @@ body.no-titlebar .update-banner { top: 0; }
 
 /* Keep small labels readable while the surrounding spacing scales down. */
 @media (max-width: 360px) {
-  .titlebar .tb-title { font-size: 10px; }
   .sidebar-head, .ti-rem, .sidebar .link-btn, .sidebar .autostart { font-size: 11px; }
   .ti-title { font-size: 13px; }
   .unit .label { font-size: 8px; letter-spacing: 1px; }
@@ -854,7 +856,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   #sidebarToggle {
     z-index: 21;
     top: calc((var(--titlebar-h) - 26px) / 2);
-    right: calc(3 * (40px + 0.55rem) + 0.3rem);
+    right: calc(3 * (var(--win-btn-width) + var(--titlebar-gap)) + var(--titlebar-inset));
     width: 26px;
     height: 26px;
     border-radius: 6px;
@@ -872,13 +874,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .pomo-shelf { flex-basis: 18px; height: 18px; padding: 0 6px 1px; }
   .pomo-shelf:not(:has(.pomo-t)) { display: none; }
   .pomo-t { flex-basis: 17px; width: 17px; height: 17px; font-size: 11px; border-radius: 4px; }
-  :root { --titlebar-h: 32px; }
+  :root { --titlebar-h: 32px; --titlebar-gap: 0.35rem; --win-btn-width: 30px; }
   html, body { overflow: hidden; }
-  .titlebar { gap: 0.35rem; padding-left: 0.6rem; }
+  .titlebar { padding-left: 0.6rem; }
   .titlebar .tb-mark { width: 13px; height: 13px; }
-  .titlebar .tb-title { font-size: 10px; letter-spacing: 1.3px; }
-  .win-btn { flex-basis: 30px; width: 30px; height: 26px; }
-  #sidebarToggle { right: calc(3 * (30px + 0.35rem) + 0.3rem); }
+  .win-btn { height: 26px; }
   .container { padding: 1px 4px; gap: 2px; }
   .timer-display { padding: 0; }
   h1 {
@@ -913,4 +913,63 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .timer-actions .pomodoro { width: 28px; font-size: 14px; padding: 0; }
   .sidebar-head, .sidebar .link-btn, .sidebar .autostart { font-size: 11px; }
   #addTimer { height: 22px; width: 22px; }
+}
+
+/* A 240px frame leaves as little as 224px inside the resize borders. */
+@media (max-width: 300px) {
+  :root {
+    --titlebar-inset: 11px;
+    --titlebar-gap: clamp(2px, 10vw - 21px, 5px);
+    --win-btn-width: 26px;
+  }
+  .titlebar { padding-inline: var(--titlebar-inset); }
+  .titlebar .tb-mark { width: 13px; height: 13px; }
+  .container { padding-inline: var(--titlebar-inset); }
+  .timer-display { padding-inline: 0; }
+  .countdown[data-state="upcoming"] {
+    width: min(100%, 240px);
+    margin-inline: auto;
+    gap: 5px;
+  }
+  .unit { flex: 1 1 0; min-width: min-content; padding-inline: 2px; }
+  .unit .label { font-size: 9px; letter-spacing: 0.4px; }
+  .meta-target, .unset-prompt { font-size: 11px; letter-spacing: 0.1px; }
+  .meta-label { font-size: inherit; letter-spacing: 0.4px; text-transform: none; }
+}
+
+/* Line up the actions with the four tiles, even at the minimum width. */
+@media (max-width: 300px) and (max-height: 440px) {
+  h1 { white-space: nowrap; }
+  .timer-actions {
+    align-self: center;
+    width: min(100%, 240px);
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.9fr 28px;
+    gap: 5px;
+  }
+  .timer-actions .controls, .timer-actions .preset-row { display: contents; }
+  .timer-actions [data-preset] { order: -1; }
+  .timer-actions button { padding-inline: 0; font-size: 11px; letter-spacing: 0; }
+  .timer-actions .pomodoro { font-size: 14px; }
+}
+
+@media (max-width: 300px) and (170px <= height <= 440px) {
+  h1 { font-size: 16px; }
+  .unit .number, .elapsed .number { font-size: 20px; }
+}
+
+@media (max-width: 300px) and (220px < height <= 440px) {
+  .container { gap: 10px; }
+  .meta-target { margin-block: 2px 7px; }
+}
+
+/* Keep the three time fields and their separators on one line. */
+@media (max-width: 300px) and (min-height: 441px) {
+  .controls {
+    display: grid;
+    grid-template-columns: auto min-content auto min-content auto;
+  }
+  #dateInput { grid-column: 1 / -1; }
+  #resetBtn { grid-column: 3; }
+  #pomodoroBtn { grid-column: 5; justify-self: center; }
 }

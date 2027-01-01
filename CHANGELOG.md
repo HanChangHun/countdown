@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Shrink the Windows widget to 240 × 160 while keeping all four timer tiles and compact controls visible.
+
 ## 0.2.12
 
 - Bring back the rising dots on Windows. They move at up to 20 frames per second and pause when the widget is hidden, minimized or Windows animation effects are off. Timers and notifications keep running.
